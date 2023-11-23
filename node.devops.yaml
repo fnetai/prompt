@@ -1,0 +1,6 @@
+targets:
+  - name: npm
+    enabled: true
+    params:
+        name: "@fnet/prompt"
+        version: "0.1.0"

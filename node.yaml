@@ -1,0 +1,4 @@
+name: prompt
+
+s::features.app: false
+s::features.rollup.iife: false
