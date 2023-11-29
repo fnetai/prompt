@@ -10,13 +10,13 @@ export default async () => {
 
     console.log(response);
 
-    // response = await Node({
-    //     // type: 'input',
-    //     // name: 'abcd',
-    //     message: 'What is your name?'
-    // });
+    response = await Node({
+        // type: 'input',
+        // name: 'abcd',
+        message: 'What is your name?'
+    });
 
-    // console.log(response);
+    console.log(response);
 
     // response = await Node([{
     //     type: 'input',

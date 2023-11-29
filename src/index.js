@@ -24,7 +24,7 @@ class ClipboardPrompt extends Prompt {
             return null;
         }
     }
-    
+
     // Simple confirmation dialog
     async confirm(message) {
         const { confirm } = await prompt({
@@ -60,5 +60,5 @@ export default async (args) => {
     }
 
     // Execute the prompt with the provided arguments
-    return await enquirer.prompt(args);
+    return await prompt(args);
 }
