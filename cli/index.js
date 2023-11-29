@@ -3,7 +3,7 @@ import Node from '../src';
 export default async () => {
 
     let response = await Node({
-        type: 'input',
+        type: 'clipboard',
         name: 'abcd',
         message: 'What is your name?'
     });

@@ -1,21 +1,64 @@
-import { prompt } from 'enquirer';
+import Enquirer from 'enquirer';
+import clipboardy from 'clipboardy';
 
+const { prompt, Prompt } = Enquirer;
+
+// Custom Prompt Class for handling clipboard content
+class ClipboardPrompt extends Prompt {
+    constructor(options) {
+        super(options);
+        this.message = options.message;
+    }
+
+    async run() {
+        // Read content from clipboard
+        const clipboardContent = clipboardy.readSync();
+
+        // Ask user for confirmation to use clipboard content
+        const confirm = await this.confirm(`${this.message} [ Do you want to use the clipboard content? ]`);
+        if (confirm) {
+            this.emit('submit', clipboardContent);
+            return clipboardContent;
+        } else {
+            this.emit('submit', null);
+            return null;
+        }
+    }
+    
+    // Simple confirmation dialog
+    async confirm(message) {
+        const { confirm } = await prompt({
+            type: 'confirm',
+            name: 'confirm',
+            message: message
+        });
+
+        return confirm;
+    }
+}
+
+// Register the custom clipboard prompt type
+const enquirer = new Enquirer();
+enquirer.register('clipboard', ClipboardPrompt);
+
+// Function to handle prompt arguments and execute prompt
 export default async (args) => {
+
     if (Array.isArray(args)) {
-        // If args is an array, iterate through each item and update with a name using an index postfix
+        // Iterate through each item and update with defaults if necessary
         args = args.map((item, index) => {
             if (typeof item === 'object' && item !== null) {
-                // Assign default 'input' type if 'type' is missing
                 item.type = item.type || 'input';
-                // Use 'user_input' followed by the index if 'name' is missing
                 item.name = item.name || `user_input_${index}`;
             }
             return item;
         });
     } else if (typeof args === 'object' && args !== null) {
-        // If args is an object, directly check and assign defaults without index
+        // Check and assign defaults for a single object
         args.type = args.type || 'input';
-        args.name = args.name || 'user_input'; // Use just 'user_input' for a single object
+        args.name = args.name || 'user_input';
     }
-    return await prompt(args);    
+
+    // Execute the prompt with the provided arguments
+    return await enquirer.prompt(args);
 }
