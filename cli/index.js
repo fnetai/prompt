@@ -1,22 +1,35 @@
 import Node from '../src';
+// import { exec } from 'node:child_process';
 
 export default async () => {
 
+    // return new Promise((resolve, reject) => {
+    //     exec('pbpaste -pboard finder', (error, stdout, stderr) => {
+    //         if (error) {
+    //             console.error(`exec error: ${error}`);
+    //             reject(error);
+    //             return;
+    //         }
+    //         console.log(`Clipboard: ${stdout}`);
+    //         resolve(stdout);
+    //     });
+    // });
+
     let response = await Node({
         type: 'clipboard',
-        name: 'abcd',
-        message: 'What is your name?'
+        name: 'files',
+        message: 'Reference files?'
     });
 
     console.log(response);
 
-    response = await Node({
-        // type: 'input',
-        // name: 'abcd',
-        message: 'What is your name?'
-    });
+    // response = await Node({
+    //     // type: 'input',
+    //     // name: 'abcd',
+    //     message: 'What is your name?'
+    // });
 
-    console.log(response);
+    // console.log(response);
 
     // response = await Node([{
     //     type: 'input',
