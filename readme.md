@@ -1,17 +1,17 @@
-# User-Interactive Clipboard Handling in Node.js
+# @fnet/prompt
 
-The code you provided is a JavaScript snippet, written for Node.js environment. It is essentially a user-interactive clipboard handling module: it allows a user to copy content to the clipboard and then prompts them to confirm if they want to use this content. 
+**@fnet/prompt** is a comprehensive project designed to automate and streamline user inputs in a console environment. Utilizing the Enquirer's interaction session management abilities, the @fnet/prompt offers a smooth user experience by deftly managing both single and multiple inputs.
 
-The module is built on top of the Enquirer library - a stylish, easy-to-use, and user-friendly CLI prompt, implementing 'input', 'confirm' and other dialog types. The clipboard reading functionality is provided by the Clipboardy library. 
+## User Interactions
 
-## Main Features
+The main purpose of @fnet/prompt is to enable developers to easily construct user prompts that ask for input or confirm an action. The prompts are highly customizable, which lets developers create engaging user interactions. The project uses a custom class, ClipboardPrompt, to consolidate interactive sessions that request content from the clipboard.
 
-**Clipboard Content Handling**: The core of this module is the `ClipboardPrompt` class which inherits from the `Prompt` class provided by the Enquirer library. One of the key functionalities the code offers is prompting users for a confirmation to use the content they have copied to the clipboard. This is achieved with the `run()` method of the `ClipboardPrompt` class.
+When a user runs the ClipboardPrompt, it will read any content that exists in the user's clipboard. It then asks the user a question, confirming whether they'd like to use the clipboard content. If the user confirms this, the content from the clipboard will be returned. In case of rejection, it essentially returns a null value.
 
-**Default Argument Processing**: There is also a function (`index()`) that processes prompt arguments, assigning default values where necessary and then executes the prompt with the provided arguments.
+## Multiple and Single Prompts
 
-**Clipboard Prompt Integration**: The module integrates the clipboard prompt ('clipboard') with the Enquirer library by registering it. This means, throughout the application, we can use a 'clipboard' type of prompt to deal with clipboard content.
+The primary function, `index`, is responsible for handling the arguments needed to create and execute prompts. It can handle both single objects or an array of objects. Users can provide details about the type of prompt (default is 'input') and a unique name for each input (default is 'user_input' or sequentially numbered user_input for multiple prompts).
 
-**Usage**: From an end-user's perspective, they would copy something to their clipboard, execute a function from this module which triggers a prompt asking if they want to use the copied content. If confirmed, the copied content will be used within the context of the functional call. 
+## Clipboard Integration
 
-**Important**: User interaction with the terminal is a crucial part of this code, making it user-friendly and interactive.
+The most significant feature of @fnet/prompt lies in its integration with the system's clipboard. It uses `clipboardy` to synchronously read content from the clipboard, smoothly allowing the use of clipboard content in the console prompts. This unique capability sets the project apart from other console input handlers as it offers an additional layer of interaction and flexibility to the user communication flow.
