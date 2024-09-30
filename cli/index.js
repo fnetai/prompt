@@ -2,13 +2,16 @@ import Node from '../src';
 
 export default async () => {
     
-    // 1. Clipboard Prompt - Using clipboard content to ask for reference files
-    let response = await Node({
-        type: 'clipboard',
-        name: 'files',
-        message: 'Do you want to use the files copied to your clipboard as references?'
-    });
-    console.log("Clipboard content used:", response);
+    let response;
+
+    // TEMPORARY: Commenting out the clipboard prompt for now
+    // // 1. Clipboard Prompt - Using clipboard content to ask for reference files    
+    // let response = await Node({
+    //     type: 'clipboard',
+    //     name: 'files',
+    //     message: 'Do you want to use the files copied to your clipboard as references?'
+    // });
+    // console.log("Clipboard content used:", response);
 
     // 2. Input Prompt - Asking user's name
     response = await Node({

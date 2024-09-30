@@ -1,17 +1,31 @@
 # @fnet/prompt
 
-**@fnet/prompt** is a comprehensive project designed to automate and streamline user inputs in a console environment. Utilizing the Enquirer's interaction session management abilities, the @fnet/prompt offers a smooth user experience by deftly managing both single and multiple inputs.
+## General Description
 
-## User Interactions
+### **Purpose**
 
-The main purpose of @fnet/prompt is to enable developers to easily construct user prompts that ask for input or confirm an action. The prompts are highly customizable, which lets developers create engaging user interactions. The project uses a custom class, ClipboardPrompt, to consolidate interactive sessions that request content from the clipboard.
+The main purpose of this project is to facilitate user interaction through **prompts** in an automated and flexible manner. Specifically, it provides a means to prompt users with various types of input requests and effectively handle the responses. Additionally, it introduces a customized functionality to utilize the clipboard content for user input when appropriate.
 
-When a user runs the ClipboardPrompt, it will read any content that exists in the user's clipboard. It then asks the user a question, confirming whether they'd like to use the clipboard content. If the user confirms this, the content from the clipboard will be returned. In case of rejection, it essentially returns a null value.
+### **Functionality**
 
-## Multiple and Single Prompts
+1. **User Prompts**:
+   - The core functionality revolves around generating prompts for user inputs using a library called `Enquirer`.
+   - Users can be asked various types of questions which they need to respond to, such as text inputs, confirmations, or potentially more complex interactions.
 
-The primary function, `index`, is responsible for handling the arguments needed to create and execute prompts. It can handle both single objects or an array of objects. Users can provide details about the type of prompt (default is 'input') and a unique name for each input (default is 'user_input' or sequentially numbered user_input for multiple prompts).
+2. **Clipboard Integration**:
+   - The project includes a **custom prompt type** that can read the clipboard's current content.
+   - When this special prompt is activated, users are asked if they would like to use the content currently stored in their clipboard. This provides a seamless integration of clipboard data input.
 
-## Clipboard Integration
+3. **Dynamic Prompt Handling**:
+   - A function (`index`) serves as the **entry point** to facilitate the prompts. It intelligently deals with different formats of input arguments.
+   - It checks and modifies these arguments to include proper defaults if necessary, ensuring a smooth and consistent user experience.
 
-The most significant feature of @fnet/prompt lies in its integration with the system's clipboard. It uses `clipboardy` to synchronously read content from the clipboard, smoothly allowing the use of clipboard content in the console prompts. This unique capability sets the project apart from other console input handlers as it offers an additional layer of interaction and flexibility to the user communication flow.
+### **Significance**
+
+The project adds significant value by making user interaction more **efficient** and **context-aware**:
+- **Efficiency**: By providing default values and handling different types of prompt requests dynamically, it streamlines the process, saving time for both developers and users.
+- **Context-Awareness**: Through the clipboard integration, it allows for a **seamless transition** of data input without manual copying and pasting, enhancing the overall user experience. 
+
+### **Usage**
+
+From an end-user perspective, the project would likely be used in scenarios where automated user input is required. This could include scripts that need parameters, interactive command-line tools, or any other application where prompt-based input is useful. The clipboard feature is particularly beneficial in workflows that involve transferring data rapidly between applications.
