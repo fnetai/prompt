@@ -3,11 +3,6 @@ npm::name: "@fnet/prompt"
 
 s::repo.url: https://gitlab.com/fnetai/prompt.git
 
-s::features.app: false
-
-s::features.rollup.iife: false
-
-dependencies:
-  - package: clipboardy
-    version: ^4
-    dev: true
+features:
+  app: false
+  iife: false
