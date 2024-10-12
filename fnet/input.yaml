@@ -1,0 +1,22 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: PromptArguments
+type: [array, object]
+description: Schema for prompt arguments used in Enquirer prompts.
+anyOf:
+  - type: array
+    items:
+      $ref: "#/$defs/promptItem"
+  - $ref: "#/$defs/promptItem"
+
+$defs:
+  promptItem:
+    type: object
+    properties:
+      type:
+        type: string
+        default: "input"
+        description: Type of the prompt (e.g., input, checkbox).
+      name:
+        type: string
+        default: "user_input"
+        description: Name identifier for the prompt input.
