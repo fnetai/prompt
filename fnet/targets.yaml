@@ -1,6 +1,6 @@
 npm-publish:
   type: npm
   enabled: true
-  version: 0.2.14
+  version: 0.2.15
   params:
     name: "@fnet/prompt"
