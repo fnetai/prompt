@@ -10,14 +10,14 @@ export default async (args) => {
         args = args.map((item, index) => {
             if (typeof item === 'object' && item !== null) {
                 item.type = item.type || 'input';
-                item.name = item.name || `user_input_${index}`;
+                item.name = item.name || `input_${index}`;
             }
             return item;
         });
     } else if (typeof args === 'object' && args !== null) {
         // Check and assign defaults for a single object
         args.type = args.type || 'input';
-        args.name = args.name || 'user_input';
+        args.name = args.name || 'input';
     }
 
     // Execute the prompt with the provided arguments
