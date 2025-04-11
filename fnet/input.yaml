@@ -1,22 +1,79 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-title: PromptArguments
-type: [array, object]
-description: Schema for prompt arguments used in Enquirer prompts.
-anyOf:
-  - type: array
+type: ["object", "array"]
+oneOf:
+  - type: "array"
     items:
-      $ref: "#/$defs/promptItem"
-  - $ref: "#/$defs/promptItem"
+      $ref: "#/$defs/promptConfig"
+  - $ref: "#/$defs/promptConfig"
 
 $defs:
-  promptItem:
-    type: object
+  promptConfig:
+    type: "object"
     properties:
       type:
-        type: string
+        type: "string"
+        description: "Type of the prompt from Enquirer"
+        enum: [
+          "input",
+          "password",
+          "invisible",
+          "number",
+          "confirm",
+          "list",
+          "toggle",
+          "select",
+          "multiselect",
+          "autocomplete",
+          "survey",
+          "scale",
+          "snippet",
+          "sort",
+          "quiz"
+        ]
         default: "input"
-        description: Type of the prompt (e.g., input, checkbox).
       name:
-        type: string
-        default: "user_input"
-        description: Name identifier for the prompt input.
+        type: "string"
+        description: "Name of the prompt, used as key in response object"
+      message:
+        type: "string"
+        description: "Question or prompt to display to the user"
+      initial:
+        type: ["string", "number", "boolean"]
+        description: "Default value for the prompt"
+      choices:
+        type: "array"
+        description: "Options for select, multiselect, autocomplete prompts"
+        items:
+          oneOf:
+            - type: "string"
+            - type: "object"
+              properties:
+                name:
+                  type: "string"
+                value:
+                  type: ["string", "number"]
+                message:
+                  type: "string"
+      limit:
+        type: "number"
+        description: "Number of items to display at once"
+      skip:
+        type: ["boolean", "function"]
+        description: "Whether to skip the prompt"
+      validate:
+        type: "function"
+        description: "Function to validate the user input"
+      format:
+        type: "function"
+        description: "Function to format the user input"
+      result:
+        type: "function"
+        description: "Function to format the final value"
+      stdin:
+        type: "object"
+        description: "Custom stdin stream"
+      stdout:
+        type: "object"
+        description: "Custom stdout stream"
+    required: ["message"]
+    additionalProperties: true

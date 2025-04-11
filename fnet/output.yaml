@@ -1,0 +1,16 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+type: object
+properties:
+  response:
+    type: array
+    description: "An array of responses from the prompt."
+    items:
+      type: object
+      description: "The response object for each prompt item."
+      additionalProperties: true # Enquirer can return additional properties depending on the prompt type
+
+required:
+  - response
+
+$defs:
+  # No common definitions are used across the output; all variations are encapsulated within the response.

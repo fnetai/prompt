@@ -2,122 +2,185 @@
 
 ## Overview
 
-The `@fnet/prompt` library is designed to simplify the process of gathering user input in Node.js applications. By leveraging the `enquirer` module, it allows developers to easily create interactive command-line prompts. The library automates setting up default configurations for user prompts, making it easier to gather input with minimal setup.
+The `@fnet/prompt` library provides a streamlined interface for creating interactive command-line prompts in Node.js applications. It wraps the powerful `enquirer` library, offering simplified configuration and sensible defaults while maintaining full access to Enquirer's capabilities.
 
 ## Installation
 
-To install the library, use either npm or yarn:
-
 ```bash
 npm install @fnet/prompt
-```
-
-or
-
-```bash
+# or
 yarn add @fnet/prompt
 ```
 
 ## Usage
 
-The primary functionality of `@fnet/prompt` is encapsulated in a default exported function. This function takes an argument or an array of arguments to specify the prompts you wish to display. Let's dive into how you can use it in your projects.
+The library exports a single async function that handles both single prompts and arrays of prompts.
 
 ### Basic Usage
 
-Here is a basic example of how to use the library:
-
+Single prompt:
 ```javascript
 import prompt from '@fnet/prompt';
 
-async function gatherInput() {
-    // Define the prompt questions
-    const questions = [
-        {
-            type: 'input',
-            name: 'username',
-            message: 'What is your username?'
-        },
-        {
-            type: 'password',
-            name: 'password',
-            message: 'Enter your password'
-        }
-    ];
-
-    // Execute the prompt
-    const responses = await prompt(questions);
-
-    console.log('User Responses:', responses);
-}
-
-gatherInput();
+const response = await prompt({
+    message: 'What is your name?'
+    // type defaults to 'input'
+    // name defaults to 'input'
+});
+console.log(response); // { input: 'John' }
 ```
 
-### Single Prompt
-
-For a single prompt, you can pass an object directly:
-
+Multiple prompts:
 ```javascript
-import prompt from '@fnet/prompt';
-
-async function singlePrompt() {
-    const response = await prompt({
-        type: 'input',
-        message: 'Please enter your email:',
-        name: 'email'
-    });
-
-    console.log('Email:', response.email);
-}
-
-singlePrompt();
+const responses = await prompt([
+    {
+        message: 'Username?',
+        // name defaults to 'input_0'
+    },
+    {
+        type: 'password',
+        message: 'Password?',
+        // name defaults to 'input_1'
+    }
+]);
 ```
 
-## Examples
+### Prompt Types
 
-Below are some example scenarios showcasing how to use `@fnet/prompt` for typical use cases:
+The library supports all Enquirer prompt types:
 
-### Multiple Choice
-
-To gather input for a multiple-choice question:
-
+#### Text Input
 ```javascript
-import prompt from '@fnet/prompt';
-
-async function multipleChoicePrompt() {
-    const response = await prompt({
-        type: 'select',
-        name: 'favoriteColor',
-        message: 'What is your favorite color?',
-        choices: ['Red', 'Green', 'Blue']
-    });
-
-    console.log('Selected Color:', response.favoriteColor);
-}
-
-multipleChoicePrompt();
+await prompt({
+    type: 'input',
+    name: 'username',
+    message: 'Enter username:',
+    initial: 'guest'
+});
 ```
 
-### Confirm Prompt
-
-Prompting the user for a yes/no confirmation:
-
+#### Password
 ```javascript
-import prompt from '@fnet/prompt';
+await prompt({
+    type: 'password',
+    name: 'secret',
+    message: 'Enter password:'
+});
+```
 
-async function confirmAction() {
-    const response = await prompt({
+#### Selection
+```javascript
+await prompt({
+    type: 'select',
+    name: 'color',
+    message: 'Choose color:',
+    choices: ['red', 'blue', 'green']
+});
+```
+
+#### Multiple Selection
+```javascript
+await prompt({
+    type: 'multiselect',
+    name: 'toppings',
+    message: 'Select toppings:',
+    choices: [
+        { name: 'cheese', value: 'cheese' },
+        { name: 'pepperoni', value: 'pepperoni' },
+        { name: 'mushrooms', value: 'mushrooms' }
+    ]
+});
+```
+
+#### Confirmation
+```javascript
+await prompt({
+    type: 'confirm',
+    name: 'proceed',
+    message: 'Continue?',
+    initial: true
+});
+```
+
+#### Number Input
+```javascript
+await prompt({
+    type: 'number',
+    name: 'age',
+    message: 'Enter age:',
+    initial: 18
+});
+```
+
+### Advanced Features
+
+#### Input Validation
+```javascript
+await prompt({
+    type: 'input',
+    name: 'email',
+    message: 'Enter email:',
+    validate: value => {
+        return value.includes('@') || 'Please enter a valid email';
+    }
+});
+```
+
+#### Custom Formatting
+```javascript
+await prompt({
+    type: 'input',
+    name: 'username',
+    message: 'Username:',
+    format: value => value.toLowerCase(),
+    result: value => value.trim()
+});
+```
+
+#### Conditional Prompts
+```javascript
+await prompt([
+    {
         type: 'confirm',
-        name: 'confirm',
-        message: 'Do you want to proceed?'
-    });
-
-    console.log('Confirmed:', response.confirm);
-}
-
-confirmAction();
+        name: 'hasAccount',
+        message: 'Do you have an account?'
+    },
+    {
+        type: 'input',
+        name: 'email',
+        message: 'Enter email:',
+        skip: ({ hasAccount }) => !hasAccount
+    }
+]);
 ```
 
-## Acknowledgement
+## Response Handling
 
-This library utilizes the `enquirer` library, ensuring a robust and flexible way to create prompts for user input in command-line applications.
+The prompt function returns a Promise that resolves to an object containing the responses:
+
+- Single prompt: `{ [name]: value }`
+- Multiple prompts: `{ [name1]: value1, [name2]: value2, ... }`
+
+## Notes
+
+- The library automatically assigns defaults:
+  - `type` defaults to 'input'
+  - `name` defaults to 'input' for single prompts or 'input_n' for arrays
+- All Enquirer options are supported through direct pass-through
+- Custom prompt types from Enquirer can be used directly
+
+## Error Handling
+
+```javascript
+try {
+    const response = await prompt({
+        message: 'Enter data:',
+        validate: value => {
+            if (!value) throw new Error('Value required');
+            return true;
+        }
+    });
+} catch (error) {
+    console.error('Prompt failed:', error);
+}
+```
