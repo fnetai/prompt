@@ -1,7 +1,7 @@
 name: prompt
 npm::name: "@fnet/prompt"
 
-s::repo.url: https://gitlab.com/fnetai/prompt.git
+s::repo.url: https://github.com/fnetai/prompt.git
 
 features:
   app: false
