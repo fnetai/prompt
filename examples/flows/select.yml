@@ -1,0 +1,32 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - select
+    - choices
+    - menu
+  queries:
+    - How do I let the user pick one of a list in a flow?
+    - select prompt
+    - What does a select prompt return?
+    - Start a select on a given choice
+  notes:
+    - |
+      Up and down move the pointer, enter picks. The answer is the name of the choice.
+      initial is the name or the index of the choice the pointer starts on.
+    - |
+      Press enter: { color: "green" }. Press down, enter: { color: "blue" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: select
+          name: color
+          message: Pick a color
+          initial: green
+          choices: [red, green, blue]
+        result: answer
+
+    - finish:
+        return: v::answer

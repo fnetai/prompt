@@ -1,0 +1,34 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - header
+    - footer
+    - hint
+    - prefix
+  queries:
+    - How do I show a line above or below a question?
+    - header footer hint prefix of a question
+    - Show help next to a question
+    - Change the question mark in front of a question
+  notes:
+    - |
+      header is a line above the question and footer a line below it. hint is shown after
+      the question until the user types. prefix takes the place of the question mark.
+    - |
+      Type Hi and press enter. The flow returns { title: "Hi" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          name: title
+          message: Title?
+          header: "--- New document ---"
+          footer: "--- enter to submit ---"
+          hint: a short one
+          prefix: ">"
+        result: answer
+
+    - finish:
+        return: v::answer

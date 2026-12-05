@@ -1,0 +1,34 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - form
+    - fields
+  queries:
+    - How do I ask for several fields on one screen?
+    - form prompt
+    - A form in the terminal
+    - Difference between a form prompt and several questions
+  notes:
+    - |
+      Several fields at once; each choice is a field with a name, a label (message) and a
+      default (initial). Down or tab goes to the next field, enter submits all. The answer is
+      an object with one key for each field.
+    - |
+      Press down, type Lovelace, enter. The flow returns
+      { user: { firstname: "Ada", lastname: "Lovelace" } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: form
+          name: user
+          message: Your details
+          choices:
+            - { name: firstname, message: First name, initial: Ada }
+            - { name: lastname, message: Last name }
+        result: answer
+
+    - finish:
+        return: v::answer

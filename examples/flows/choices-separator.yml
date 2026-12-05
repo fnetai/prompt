@@ -1,0 +1,32 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - select
+    - choices
+    - separator
+  queries:
+    - How do I put a line between the choices of a select?
+    - role separator
+    - Separate groups of choices
+  notes:
+    - |
+      A choice with role: separator is a line that the pointer steps over.
+    - |
+      Press down, enter. The flow returns { action: "quit" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: select
+          name: action
+          message: What now?
+          choices:
+            - save
+            - { role: separator }
+            - { name: quit, message: Quit without saving }
+        result: answer
+
+    - finish:
+        return: v::answer

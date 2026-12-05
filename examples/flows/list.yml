@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - list
+    - separator
+    - array
+  queries:
+    - How do I ask for several values in one line?
+    - list prompt
+    - Split the answer on commas
+    - Change the separator of a list prompt
+  notes:
+    - |
+      One line of text, split into a list. Without separator the text is split on a comma
+      and the spaces after it. The items are not trimmed otherwise.
+    - |
+      Type a; b ;c and press enter. The flow returns { tags: ["a", " b ", "c"] }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: list
+          name: tags
+          message: Tags, separated by semicolons
+          separator: ";"
+        result: answer
+
+    - finish:
+        return: v::answer

@@ -1,0 +1,30 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - sort
+    - choices
+    - order
+  queries:
+    - How do I let the user put a list in order?
+    - sort prompt
+    - Reorder choices in the terminal
+  notes:
+    - |
+      Up and down move the pointer; shift+up and shift+down move the choice under it. The
+      answer is the list of names in the new order.
+    - |
+      Press shift+down, enter. The flow returns { order: ["cost", "speed", "quality"] }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: sort
+          name: order
+          message: Sort by importance
+          choices: [speed, cost, quality]
+        result: answer
+
+    - finish:
+        return: v::answer

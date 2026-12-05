@@ -1,0 +1,36 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - survey
+    - rating
+  queries:
+    - survey prompt
+    - Difference between scale and survey
+    - Ask several ratings at once
+  notes:
+    - |
+      Takes the same scale and choices as the scale prompt and answers in the same shape;
+      it is drawn differently, one line of points under each choice.
+    - |
+      Press left, down, left, left, enter. The flow returns
+      { feedback: { service: 1, price: 0 } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: survey
+          name: feedback
+          message: Rate us
+          scale:
+            - { name: "1", message: Bad }
+            - { name: "2", message: OK }
+            - { name: "3", message: Good }
+          choices:
+            - { name: service, message: The service }
+            - { name: price, message: The price }
+        result: answer
+
+    - finish:
+        return: v::answer

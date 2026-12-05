@@ -1,0 +1,37 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - select
+    - choices
+    - value
+    - result
+  queries:
+    - How do I get the value of a choice and not its name?
+    - select with name message value
+    - Why does select return the name of the choice?
+    - Show one text and return another
+  notes:
+    - |
+      A choice can be an object: name is its key, message is what is shown, value is what it
+      stands for. A select still answers with the name; the result function of the question
+      gives the value of the focused choice.
+    - |
+      Press down, enter. The flow returns { color: "#00ff00" }. Without the result line it
+      returns { color: "green" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: select
+          name: color
+          message: Pick a color
+          choices:
+            - { name: red, message: Red, value: "#ff0000" }
+            - { name: green, message: Green, value: "#00ff00" }
+          result: e::function() { return this.focused.value }
+        result: answer
+
+    - finish:
+        return: v::answer

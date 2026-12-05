@@ -1,0 +1,29 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - result
+    - function
+  queries:
+    - How do I change the answer before the flow gets it?
+    - result function of a question
+    - Trim the answer of a prompt
+  notes:
+    - |
+      result is a function that gets the submitted answer and returns what the flow gets.
+      It is a key of the question; the result: key of the step is another thing, the name of
+      the variable that takes the answers.
+    - |
+      Type " ada " and press enter. The flow returns { name: "ADA" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          name: name
+          message: Name?
+          result: e::(value) => value.trim().toUpperCase()
+        result: answer
+
+    - finish:
+        return: v::answer

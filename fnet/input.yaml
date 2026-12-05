@@ -17,6 +17,8 @@ $defs:
           "input",
           "password",
           "invisible",
+          "text",
+          "numeral",
           "number",
           "confirm",
           "list",
@@ -28,6 +30,8 @@ $defs:
           "scale",
           "snippet",
           "sort",
+          "form",
+          "basicauth",
           "quiz"
         ]
         default: "input"

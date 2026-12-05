@@ -1,0 +1,43 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - numeral
+    - number
+    - min
+    - max
+    - float
+  queries:
+    - How do I ask for a number in a flow?
+    - Is the answer of a numeral prompt a number or a text?
+    - numeral min max float
+    - Why does max not stop a typed number?
+    - Ask for a whole number
+  notes:
+    - |
+      The answer is a number, not a text. number is another name for numeral. Up and down
+      change the value by 1 (minor), shift+up and shift+down by 10 (major).
+    - |
+      float: false rounds what was typed. min and max limit only the up and down keys: a
+      typed number outside them is accepted, so a range needs validate.
+    - |
+      Press enter: { seats: 2 }. Press up twice, enter: { seats: 4 }. Delete the 2, type
+      3.7, enter: { seats: 4 }. Delete the 2, type 50, enter: the message "At most 10 seats"
+      is shown and the question stays open.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: numeral
+          name: seats
+          message: How many seats?
+          initial: 2
+          min: 1
+          max: 10
+          float: false
+          validate: "e::(value) => value <= 10 || 'At most 10 seats'"
+        result: answer
+
+    - finish:
+        return: v::answer

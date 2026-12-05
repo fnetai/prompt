@@ -1,0 +1,33 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - autocomplete
+    - choices
+    - search
+  queries:
+    - How do I let the user search a long list in a flow?
+    - autocomplete prompt
+    - Filter choices while typing
+    - Pick several with autocomplete
+  notes:
+    - |
+      The list is filtered while the user types; enter picks the first match (or the one the
+      pointer is on). limit is the number of choices shown at once. The answer is the name of
+      the choice. With multiple: true space selects and the answer is a list.
+    - |
+      Type Bl, enter. The flow returns { fruit: "Blackberry" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: autocomplete
+          name: fruit
+          message: Favorite fruit?
+          limit: 5
+          choices: [Apple, Banana, Blackberry, Cherry, Grape]
+        result: answer
+
+    - finish:
+        return: v::answer

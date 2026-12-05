@@ -1,0 +1,28 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - required
+    - input
+  queries:
+    - How do I refuse an empty answer?
+    - required question
+    - Do not accept enter alone
+  notes:
+    - |
+      required: true keeps the question open while the answer is empty.
+    - |
+      Press enter: nothing is accepted. Type Hello, enter. The flow returns
+      { title: "Hello" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          name: title
+          message: Title?
+          required: true
+        result: answer
+
+    - finish:
+        return: v::answer

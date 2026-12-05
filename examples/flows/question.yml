@@ -1,0 +1,26 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - input
+    - shorthand
+  queries:
+    - How do I ask the user a question in a flow?
+    - What does a prompt step give back?
+    - prompt step with a text
+    - Ask for a name in the terminal
+  notes:
+    - |
+      The shortest form: the text is the question. The type is input and the answer is
+      stored under the name input.
+    - |
+      Type Ada and press enter. The flow returns { input: "Ada" }.
+
+main:
+  steps:
+    - ask:
+        prompt: What is your name?
+        result: answer
+
+    - finish:
+        return: v::answer

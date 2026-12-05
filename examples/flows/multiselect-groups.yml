@@ -1,0 +1,34 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - multiselect
+    - choices
+    - groups
+  queries:
+    - How do I group the choices of a multiselect?
+    - choices inside choices
+    - Select a whole group at once
+  notes:
+    - |
+      A choice with its own choices is a group. Space on the group selects all of it. The
+      answer holds the name of a selected group as well as the names of its choices.
+    - |
+      Press space on files, enter. The flow returns { perms: ["files", "read", "write"] }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: multiselect
+          name: perms
+          message: Permissions?
+          choices:
+            - name: files
+              choices: [read, write]
+            - name: admin
+              choices: [users]
+        result: answer
+
+    - finish:
+        return: v::answer

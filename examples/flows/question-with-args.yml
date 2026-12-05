@@ -1,0 +1,30 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - args
+    - name
+    - initial
+  queries:
+    - How do I name the answer of a prompt step?
+    - How do I give a prompt step a default answer?
+    - prompt with args
+    - Why is my answer stored under input?
+  notes:
+    - |
+      The text stays the question; args adds the other options of the question. name is the
+      key of the answer, initial is the answer when the user only presses enter.
+    - |
+      Press enter. The flow returns { city: "Paris" }.
+
+main:
+  steps:
+    - ask:
+        prompt: Which city?
+        args:
+          name: city
+          initial: Paris
+        result: answer
+
+    - finish:
+        return: v::answer

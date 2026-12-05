@@ -1,0 +1,28 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - format
+    - function
+  queries:
+    - How do I change how the typed text looks?
+    - format function of a question
+    - Difference between format and result
+  notes:
+    - |
+      format changes what is shown in the terminal while typing and after submit. It does
+      not change the answer; result does that.
+    - |
+      Type abc and press enter. The terminal shows ABC; the flow returns { code: "abc" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          name: code
+          message: Code?
+          format: e::(value) => value.toUpperCase()
+        result: answer
+
+    - finish:
+        return: v::answer
