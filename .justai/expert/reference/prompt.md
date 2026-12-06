@@ -655,4 +655,6 @@ frun ask --name select       # builds flows/select.yml and runs it in this termi
 
 `@fnet/prompt` 0.2.16 (enquirer 2.4.1), the Flownet CLI 1.28.0, Bun 1.4.5 and Node.js 24.12, on
 macOS. Each example was built with `fnet build` and run in a pseudo terminal with the keys its
-notes name. The part on cancelling was run with the change of `fnetai/prompt#2`.
+notes name. The part on cancelling was run with the change of `fnetai/prompt#2`, which is in
+0.2.17, and again on the build that was published as 0.2.17 (no terminal, and one piped line,
+under Node.js and Bun).
