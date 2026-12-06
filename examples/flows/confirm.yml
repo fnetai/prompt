@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - confirm
+    - yes-no
+    - boolean
+  queries:
+    - How do I ask a yes or no question in a flow?
+    - confirm prompt
+    - What does a confirm prompt return?
+    - Make yes the default answer
+  notes:
+    - |
+      y or n answers at once, without enter. Enter takes initial (false when it is not
+      given). The answer is true or false.
+    - |
+      Press enter: { ok: true }. Press n: { ok: false }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: confirm
+          name: ok
+          message: Continue?
+          initial: true
+        result: answer
+
+    - finish:
+        return: v::answer

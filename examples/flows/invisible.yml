@@ -1,0 +1,28 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - invisible
+    - secret
+    - token
+  queries:
+    - How do I ask for a token without showing anything?
+    - invisible prompt
+    - Difference between password and invisible
+  notes:
+    - |
+      Nothing is shown while the user types, not even stars. The answer is the text itself.
+    - |
+      Type abc123 and press enter. The flow returns { token: "abc123" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: invisible
+          name: token
+          message: Token?
+        result: answer
+
+    - finish:
+        return: v::answer

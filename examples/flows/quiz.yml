@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - quiz
+    - choices
+  queries:
+    - How do I ask a question with one right answer?
+    - quiz prompt correctChoice
+    - What does a quiz prompt return?
+  notes:
+    - |
+      A select that knows the right answer: correctChoice is its index in choices. The
+      answer is an object with selectedAnswer, correctAnswer and correct.
+    - |
+      Press down, enter. The flow returns
+      { capital: { selectedAnswer: "Paris", correctAnswer: "Paris", correct: true } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: quiz
+          name: capital
+          message: Capital of France?
+          choices: [Berlin, Paris, Rome]
+          correctChoice: 1
+        result: answer
+
+    - finish:
+        return: v::answer

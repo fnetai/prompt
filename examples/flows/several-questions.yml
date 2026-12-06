@@ -1,0 +1,35 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - several-questions
+    - list
+  queries:
+    - How do I ask several questions in one prompt step?
+    - Why does my prompt step ask only the first question?
+    - list of questions in a prompt step
+    - Get all answers as one object
+  notes:
+    - |
+      Several questions go into a list inside a list. A step passes a plain list as separate
+      arguments, and @fnet/prompt reads only the first argument: with one dash, only the
+      first question is asked. The outer list has one item, the list of questions.
+    - |
+      Type Ada, enter, Lovelace, enter, y. The flow returns
+      { first: "Ada", last: "Lovelace", ok: true }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          - - name: first
+              message: First name?
+            - name: last
+              message: Last name?
+            - type: confirm
+              name: ok
+              message: Is that right?
+        result: answer
+
+    - finish:
+        return: v::answer

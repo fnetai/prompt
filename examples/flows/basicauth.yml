@@ -1,0 +1,33 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - basicauth
+    - username
+    - password
+  queries:
+    - How do I ask for a user name and a password and check them?
+    - basicauth prompt
+    - What does a basicauth prompt return?
+  notes:
+    - |
+      Asks for a user name and a password and compares them with username and password of
+      the question. The answer is true when both match, false when not; what was typed is not
+      returned. showPassword: true shows the password while it is typed.
+    - |
+      Type ada, press tab, type secret, enter. The flow returns { auth: true }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: basicauth
+          name: auth
+          message: Sign in
+          username: ada
+          password: secret
+          showPassword: true
+        result: answer
+
+    - finish:
+        return: v::answer

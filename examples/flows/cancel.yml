@@ -1,0 +1,43 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - cancel
+    - ctrl-c
+    - try
+    - except
+    - no-terminal
+  queries:
+    - What happens when the user presses ctrl+c at a question?
+    - How do I catch a cancelled question in a flow?
+    - PROMPT_CANCELLED
+    - PROMPT_INPUT_ENDED
+    - What does a prompt step do without a terminal?
+  notes:
+    - |
+      A cancelled question is an error of the step, and try / except catches it. error.code
+      says which case it is: PROMPT_CANCELLED for ctrl+c (or escape), PROMPT_INPUT_ENDED when
+      the input ended before an answer, as in a run without a terminal.
+    - |
+      Needs @fnet/prompt 0.2.17 or later. With 0.2.16 the program ends at ctrl+c with
+      ERR_USE_AFTER_CLOSE and except is not reached.
+    - |
+      Press ctrl+c. The flow returns
+      { cancelled: true, code: "PROMPT_CANCELLED", message: "The question was cancelled." }.
+
+main:
+  steps:
+    - ask:
+        try:
+          steps:
+            - question:
+                prompt: What is your name?
+                result: answer
+        except:
+          return:
+            cancelled: true
+            code: e::error.code
+            message: e::error.message
+
+    - finish:
+        return: v::answer

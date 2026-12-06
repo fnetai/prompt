@@ -1,0 +1,36 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - skip
+    - several-questions
+    - function
+  queries:
+    - How do I skip a question inside a list of questions?
+    - skip function of a question
+    - Read an earlier answer inside a question
+    - this.enquirer.answers
+  notes:
+    - |
+      skip is true, false or a function. Inside one list of questions a function reads the
+      answers so far as this.enquirer.answers (a function with the word function, not an
+      arrow, so that this is the question). A skipped question still has a key in the answer,
+      with an empty text.
+    - |
+      Press n. The second question is not asked and the flow returns
+      { member: false, number: "" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          - - type: confirm
+              name: member
+              message: Are you a member?
+            - name: number
+              message: Member number?
+              skip: e::function() { return !this.enquirer.answers.member }
+        result: answer
+
+    - finish:
+        return: v::answer

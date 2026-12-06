@@ -1,0 +1,39 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - if
+    - conditional
+  queries:
+    - How do I ask a question only when an earlier answer was yes?
+    - Conditional question in a flow
+    - Use the answer of a prompt step in an if step
+    - Why is my if key next to prompt ignored?
+  notes:
+    - |
+      The answer of one step decides whether the next step asks. The condition is the key of
+      the step (if::<condition>), and the prompt stands under it. A plain if: key next to
+      prompt: is not Flownet syntax and is ignored.
+    - |
+      Press n: the second question is not asked, and the flow returns
+      { member: false, number: undefined }.
+      Press y, type 77, enter: the flow returns { member: true, number: "77" }.
+
+main:
+  steps:
+    - ask-member:
+        prompt:
+          type: confirm
+          name: member
+          message: Are you a member?
+        result: first
+
+    - ask-number:
+        if::e::v::first.member:
+          prompt: Member number?
+          result: second
+
+    - finish:
+        return:
+          member: e::v::first.member
+          number: e::v::second?.input

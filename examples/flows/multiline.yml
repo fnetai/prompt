@@ -1,0 +1,29 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - input
+    - multiline
+  queries:
+    - How do I ask for a text of several lines?
+    - multiline input
+    - Enter does not submit my prompt
+  notes:
+    - |
+      With multiline: true enter starts a new line; enter on an empty line submits. The
+      answer keeps the line ends, the last one included.
+    - |
+      Type line1, enter, line2, enter, enter. The flow returns { note: "line1\nline2\n" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: input
+          name: note
+          message: A note
+          multiline: true
+        result: answer
+
+    - finish:
+        return: v::answer

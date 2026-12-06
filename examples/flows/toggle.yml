@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - toggle
+    - boolean
+    - switch
+  queries:
+    - How do I show a switch between two words?
+    - toggle prompt enabled disabled
+    - Difference between confirm and toggle
+  notes:
+    - |
+      A switch between two labels. Left and right (or up, down, space, tab) move it, enter
+      submits. The answer is true for the enabled label and false for the disabled one.
+    - |
+      Press right, enter: { dark: true }. Press enter only: { dark: false }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: toggle
+          name: dark
+          message: Theme?
+          enabled: Dark
+          disabled: Light
+        result: answer
+
+    - finish:
+        return: v::answer

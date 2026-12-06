@@ -1,0 +1,39 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - scale
+    - rating
+    - likert
+  queries:
+    - How do I ask for a rating on a scale in a flow?
+    - scale prompt
+    - Likert scale in the terminal
+    - What does a scale prompt return?
+  notes:
+    - |
+      Each choice is a line, each item of scale a point on it. Left and right move the
+      point, up and down change the line. The answer is an object: for each choice the index
+      of its point, counted from 0. A line starts on index 2 unless the choice has initial.
+    - |
+      Press left, down, left, left, enter. The flow returns
+      { rating: { service: 1, price: 0 } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: scale
+          name: rating
+          message: Rate us
+          scale:
+            - { name: "1", message: Bad }
+            - { name: "2", message: OK }
+            - { name: "3", message: Good }
+          choices:
+            - { name: service, message: The service }
+            - { name: price, message: The price }
+        result: answer
+
+    - finish:
+        return: v::answer

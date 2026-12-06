@@ -1,0 +1,30 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - validate
+    - function
+  queries:
+    - How do I check the answer of a prompt step?
+    - validate in a prompt step
+    - Show an error and ask again
+    - Pass a function to a prompt step
+  notes:
+    - |
+      validate is a function, written after e::. It gets the answer and returns true, or a
+      text that is shown as the error; the question then stays open.
+    - |
+      Type ada, enter: "Enter an email address" is shown. Add @x.io, enter. The flow
+      returns { email: "ada@x.io" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          name: email
+          message: Email?
+          validate: "e::(value) => value.includes('@') || 'Enter an email address'"
+        result: answer
+
+    - finish:
+        return: v::answer

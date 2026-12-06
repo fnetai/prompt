@@ -1,0 +1,39 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - multiselect
+    - choices
+    - value
+    - result
+  queries:
+    - How do I get the values of the selected choices and not their names?
+    - multiselect with name message value
+    - this.map(names) in a result function
+    - Why does multiselect return the names of the choices?
+  notes:
+    - |
+      A multiselect answers with the names of the selected choices. Inside the result
+      function of the question, this.map(names) gives { name: value } for them;
+      Object.values of that is the list of values.
+    - |
+      Press space, down, down, space, enter. The flow returns
+      { colors: ["#ff0000", "#0000ff"] }. With result returning this.map(names) alone it
+      returns { colors: { red: "#ff0000", blue: "#0000ff" } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: multiselect
+          name: colors
+          message: Colors?
+          choices:
+            - { name: red, message: Red, value: "#ff0000" }
+            - { name: green, message: Green, value: "#00ff00" }
+            - { name: blue, message: Blue, value: "#0000ff" }
+          result: e::function(names) { return Object.values(this.map(names)) }
+        result: answer
+
+    - finish:
+        return: v::answer

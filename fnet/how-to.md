@@ -149,10 +149,15 @@ await prompt([
         type: 'input',
         name: 'email',
         message: 'Enter email:',
-        skip: ({ hasAccount }) => !hasAccount
+        // `this` is the question; the answers so far are in this.enquirer.answers
+        skip() { return !this.enquirer.answers.hasAccount; }
     }
 ]);
 ```
+
+enquirer calls `skip` with the name and the value of the question, not with the answers, so
+the function reads the earlier answers from `this.enquirer.answers`. A skipped question
+still has its key in the response, with an empty string.
 
 ## Response Handling
 
@@ -169,18 +174,53 @@ The prompt function returns a Promise that resolves to an object containing the 
 - All Enquirer options are supported through direct pass-through
 - Custom prompt types from Enquirer can be used directly
 
-## Error Handling
+## Cancel and no terminal
+
+A question can end without an answer: the user cancels it (ctrl+c or escape), or the input
+ends before an answer came, as in a program that runs without a terminal. From 0.2.17 on,
+both reject the promise with an `Error` that has a `code`:
+
+| Case | `error.code` | `error.message` |
+| --- | --- | --- |
+| ctrl+c, escape | `PROMPT_CANCELLED` | `The question was cancelled.` |
+| the input ended | `PROMPT_INPUT_ENDED` | `The input ended before the question "..." was answered. A prompt needs a terminal.` |
 
 ```javascript
 try {
-    const response = await prompt({
-        message: 'Enter data:',
-        validate: value => {
-            if (!value) throw new Error('Value required');
-            return true;
-        }
-    });
+    const response = await prompt({ message: 'Enter data:', required: true });
 } catch (error) {
-    console.error('Prompt failed:', error);
+    if (error.code === 'PROMPT_CANCELLED') process.exit(130);
+    throw error;
 }
 ```
+
+An answer that comes through a pipe (`echo Ada | my-program`) is accepted for one question.
+
+## In a Flownet flow
+
+A flow asks with the `prompt` step; the build adds this package to the project.
+
+```yaml
+main:
+  steps:
+    - ask:
+        prompt: What is your name?
+        result: answer
+
+    - finish:
+        return: e::'Hello, ' + v::answer.input + '!'
+```
+
+The value of `prompt` is the question as a text, one question as an object, or several
+questions as a list inside a list (`- - name: ...`). A function is written after `e::`:
+
+```yaml
+    - ask:
+        prompt:
+          name: email
+          message: Email?
+          validate: "e::(value) => value.includes('@') || 'Enter an email address'"
+        result: answer
+```
+
+`examples/` in the repository has one flow for each prompt type.

@@ -1,0 +1,35 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - snippet
+    - template
+    - fields
+  queries:
+    - How do I let the user fill the blanks of a text?
+    - snippet prompt
+    - Fill in a template in the terminal
+    - What does a snippet prompt return?
+  notes:
+    - |
+      template is a text with ${name} places. The user fills them in place: tab or down
+      goes to the next one, enter submits. fields gives a place a default. The answer has
+      values (what was typed, by place) and result (the finished text).
+    - |
+      Type demo, press tab, press enter. The flow returns
+      { pkg: { values: { name: "demo", version: "0.1.0" }, result: "name: demo, version: 0.1.0" } }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: snippet
+          name: pkg
+          message: Fill out the fields
+          template: "name: ${name}, version: ${version}"
+          fields:
+            - { name: version, initial: 0.1.0 }
+        result: answer
+
+    - finish:
+        return: v::answer

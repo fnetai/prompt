@@ -1,16 +1,9 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
 type: object
-properties:
-  response:
-    type: array
-    description: "An array of responses from the prompt."
-    items:
-      type: object
-      description: "The response object for each prompt item."
-      additionalProperties: true # Enquirer can return additional properties depending on the prompt type
-
-required:
-  - response
-
-$defs:
-  # No common definitions are used across the output; all variations are encapsulated within the response.
+description: >-
+  The answers: one key for each question, named by the `name` of the question (`input` for one
+  question without a name, `input_0`, `input_1`, ... for a list of questions without names).
+  The type of a value depends on the prompt type: a string (input, password, invisible, select,
+  autocomplete), a number (numeral), a boolean (confirm, toggle, basicauth), an array
+  (multiselect, list, sort) or an object (scale, survey, snippet, form, quiz).
+additionalProperties: true

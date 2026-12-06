@@ -1,0 +1,43 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - multiselect
+    - choices
+    - checkbox
+  queries:
+    - How do I let the user pick several of a list in a flow?
+    - multiselect prompt
+    - Preselect choices in a multiselect
+    - Limit how many choices can be picked
+    - Disable a choice
+  notes:
+    - |
+      Space selects, enter submits; a selects all, i inverts. The answer is the list of the
+      selected names, in the order of the choices.
+    - |
+      initial preselects, maxSelected limits the number, a choice with disabled cannot be
+      picked (a text there is shown as the reason), hint of a choice is shown next to it.
+    - |
+      Press enter: { toppings: ["ham"] }. Press space, enter: { toppings: ["cheese", "ham"] }.
+      A third choice is refused because of maxSelected: 2.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: multiselect
+          name: toppings
+          message: Toppings?
+          hint: space to select, enter to submit
+          initial: [ham]
+          maxSelected: 2
+          choices:
+            - cheese
+            - { name: ham, hint: smoked }
+            - { name: pineapple, disabled: not today }
+            - olives
+        result: answer
+
+    - finish:
+        return: v::answer

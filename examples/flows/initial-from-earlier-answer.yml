@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - initial
+    - several-questions
+    - function
+  queries:
+    - How do I make the default of one question depend on an earlier answer?
+    - initial as a function
+    - Suggest a value from an earlier answer
+  notes:
+    - |
+      initial can be a function. Inside one list of questions it reads the answers so far
+      as this.enquirer.answers.
+    - |
+      Type Ada, enter, enter. The flow returns { first: "Ada", user: "ada" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          - - name: first
+              message: First name?
+            - name: user
+              message: User name?
+              initial: e::function() { return this.enquirer.answers.first.toLowerCase() }
+        result: answer
+
+    - finish:
+        return: v::answer

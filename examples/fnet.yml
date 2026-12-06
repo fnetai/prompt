@@ -1,0 +1,54 @@
+# Flows that use the prompt step, one in each file of flows/.
+#
+#   frun ask --name select      builds flows/select.yml and runs it in this terminal
+#
+# Each file is headed by $meta: the questions it answers, the keys to press and what the flow
+# then returns. A build takes the one flow that its tag names.
+name: prompt-examples
+
+features:
+  app: false          # a question needs a terminal; there is nothing to build for a browser
+  runtime:
+    type: bun
+
+t::question::flows: g::file://./flows/question.yml
+t::question-with-args::flows: g::file://./flows/question-with-args.yml
+t::question-as-object::flows: g::file://./flows/question-as-object.yml
+t::several-questions::flows: g::file://./flows/several-questions.yml
+t::question-only-when::flows: g::file://./flows/question-only-when.yml
+t::cancel::flows: g::file://./flows/cancel.yml
+t::password::flows: g::file://./flows/password.yml
+t::invisible::flows: g::file://./flows/invisible.yml
+t::numeral::flows: g::file://./flows/numeral.yml
+t::confirm::flows: g::file://./flows/confirm.yml
+t::toggle::flows: g::file://./flows/toggle.yml
+t::select::flows: g::file://./flows/select.yml
+t::select-value::flows: g::file://./flows/select-value.yml
+t::multiselect::flows: g::file://./flows/multiselect.yml
+t::multiselect-values::flows: g::file://./flows/multiselect-values.yml
+t::multiselect-groups::flows: g::file://./flows/multiselect-groups.yml
+t::autocomplete::flows: g::file://./flows/autocomplete.yml
+t::list::flows: g::file://./flows/list.yml
+t::sort::flows: g::file://./flows/sort.yml
+t::scale::flows: g::file://./flows/scale.yml
+t::survey::flows: g::file://./flows/survey.yml
+t::snippet::flows: g::file://./flows/snippet.yml
+t::form::flows: g::file://./flows/form.yml
+t::basicauth::flows: g::file://./flows/basicauth.yml
+t::quiz::flows: g::file://./flows/quiz.yml
+t::multiline::flows: g::file://./flows/multiline.yml
+t::validate::flows: g::file://./flows/validate.yml
+t::result::flows: g::file://./flows/result.yml
+t::format::flows: g::file://./flows/format.yml
+t::skip::flows: g::file://./flows/skip.yml
+t::initial-from-earlier-answer::flows: g::file://./flows/initial-from-earlier-answer.yml
+t::required::flows: g::file://./flows/required.yml
+t::header-footer-hint::flows: g::file://./flows/header-footer-hint.yml
+t::choices-separator::flows: g::file://./flows/choices-separator.yml
+
+commands:
+  ask:
+    usage: frun ask --name <example>
+    steps:
+      - fnet build --ftag {{args.name}}
+      - fnet cli

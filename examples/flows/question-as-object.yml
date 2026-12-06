@@ -1,0 +1,31 @@
+$meta:
+  subject: prompt
+  tags:
+    - prompt
+    - object
+    - type
+    - name
+    - message
+  queries:
+    - How do I write a prompt step with all its options?
+    - Which keys does a question have?
+    - prompt type name message
+    - Write a question as an object
+  notes:
+    - |
+      The full form: one question as an object. type says how it is asked, name is the key of
+      the answer, message is the question.
+    - |
+      Type ada and press enter. The flow returns { username: "ada" }.
+
+main:
+  steps:
+    - ask:
+        prompt:
+          type: input
+          name: username
+          message: Username?
+        result: answer
+
+    - finish:
+        return: v::answer
