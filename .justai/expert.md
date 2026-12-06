@@ -34,8 +34,9 @@ The Flownet node that asks a question in a terminal and gives the answer back. A
 with the `prompt` step; a node imports it. It is a thin layer over enquirer: the question
 object is passed on as it is, so every prompt type and option of enquirer is available.
 
-The documents describe `@fnet/prompt` 0.2.16 with enquirer 2.4.1, run with the Flownet CLI
-1.28.0 on Bun 1.4.5 and Node.js 24.12. What a cancelled question does is described for 0.2.17.
+The documents describe `@fnet/prompt` 0.2.17 with enquirer 2.4.1, run with the Flownet CLI
+1.28.0 on Bun 1.4.5 and Node.js 24.12. 0.2.17 differs from 0.2.16 in what a cancelled question
+does, and in that the package installs a command named `prompt`.
 
 ## Documents
 
