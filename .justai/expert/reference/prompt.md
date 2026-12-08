@@ -18,6 +18,8 @@ summary: |
 
 queries:
   # Questions
+  - "Does a prompt step work when the flow is an MCP tool?"
+  - "Can a prompt step ask an MCP client instead of the terminal?"
   - "How do I ask the user a question in a flow?"
   - "What is the prompt step of a flow?"
   - "What is @fnet/prompt?"
@@ -572,6 +574,44 @@ same error follows (Bun hangs), and with no input Node.js leaves without a word 
 while Bun hangs. The cause is in enquirer: it pauses a readline interface that readline has
 already closed, outside the promise of the question. The node mends that where enquirer starts
 to listen for keys (`fnetai/prompt#2`).
+
+## In a tool of an MCP server
+
+When the flow runs as a tool of an MCP server (a flow that says `tool:`, built with the bun
+runtime and the MCP SDK v2), a `prompt` step does not use the terminal: the question goes to
+the client of the server as an MCP elicitation, a form of flat fields, and the step gets the
+same answer it gets in a terminal. The same flow asks a person at a terminal, or an assistant
+and the person behind it.
+
+```yaml
+order:
+  tool: Takes an order for a drink; asks for what it was not told.
+  params:
+    - drink: ""
+  steps:
+    - which:
+        if::e::!v.drink:
+          prompt:
+            type: select
+            name: drink
+            message: Which drink?
+            choices: [latte, cappuccino, tea]
+          result: picked          # { drink: "tea" }, as in a terminal
+```
+
+- The names, `initial` (a number on a `select`: the index of its choice), `skip`, `validate`
+  (an answer that does not pass is asked again with its message), `result` and the functions
+  of a question behave as in a terminal. Several questions in one step are one form.
+- `input`, `numeral`, `confirm`, `toggle`, `select`, `autocomplete`, `multiselect`, `list` and
+  `form` are asked; `password`, `invisible` and `basicauth` are not (MCP keeps secrets out of
+  its forms), nor `sort`, `scale`, `survey`, `snippet` and `quiz`: such a step fails.
+- A declined or closed question fails the step with `PROMPT_CANCELLED`, as ctrl+c does.
+- The tool runs its flow again from the start with each answer: ask first, then do what
+  changes something.
+
+The tool side, the clients it serves and how to play it: `reference/mcp.md` and
+`let-an-mcp-tool-ask-the-user.md` of the Flownet CLI (`fnetai/cli`), and its reference flows
+`fnet-reference/fnet/mcp/07.yml` and `08.yml`.
 
 ## From JavaScript
 
