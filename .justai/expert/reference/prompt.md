@@ -219,21 +219,17 @@ A flow that asks is built and run like any flow: `fnet build`, then `fnet cli` (
 program, `bun ./dist/cli/esm/index.js` in `.workspace/`). The question is drawn in the terminal
 the program was started from, also when it is started through `frun`.
 
-With the Bun runtime (`runtime.type: bun`) the build also makes a browser version of the flow,
-and that fails for a flow with a question, since a browser has no terminal:
+With the Bun runtime (`runtime.type: bun`, the default of a new project) the build also tries a
+browser version of the flow, the page. A browser has no terminal, so for a flow with a
+question the page cannot be built. Since the Flownet CLI 1.29.0 the build leaves it out and
+says so, and the library and the program are built:
 
 ```text
-error: Browser build cannot require() Node.js builtin: "readline"
+Warning: the page of this project (dist/app) was not built: Browser build cannot require() Node.js builtin: "readline". ...
 ```
 
-Turn the browser version off in the project file:
-
-```yaml
-features:
-  app: false
-  runtime:
-    type: bun
-```
+`features: app: false` leaves the page out without the line. Up to 1.28.0 the whole build
+stopped with that error unless the project said `app: false`.
 
 ## A question
 
@@ -612,7 +608,7 @@ try {
 - `min` and `max` of `numeral` limit the arrow keys, not what is typed.
 - `list` does not trim spaces before a separator.
 - A skipped question answers with an empty text, not with nothing.
-- With the Bun runtime the project needs `features: app: false`.
+- With the Bun runtime the page of the flow is not built (a browser has no terminal); the build says so.
 - enquirer is not maintained. A fault in how a prompt is drawn or reads keys is mended in
   `@fnet/prompt`, not in the flow.
 
@@ -626,7 +622,8 @@ try {
 | `select` gives the name, not the value | the answer of a choice is its name | `result: e::function() { return this.focused.value }` |
 | `ERR_USE_AFTER_CLOSE: readline was closed` | ctrl+c or a pipe with `@fnet/prompt` 0.2.16 or before | update `@fnet/prompt` |
 | `The input ended before the question ... was answered` | the program has no terminal, or a pipe ran out of answers | run it in a terminal; or catch `PROMPT_INPUT_ENDED`; or take the value as a param |
-| `Browser build cannot require() Node.js builtin: "readline"` | the Bun build makes a browser version | `features: app: false` |
+| `Warning: the page of this project (dist/app) was not built: ... readline` | the Bun build tries a browser version; a question needs a terminal | nothing, or `features: app: false` to leave the page out without the line |
+| `Browser build cannot require() Node.js builtin: "readline"` and the build stops | a Flownet CLI up to 1.28.0, or a project that says `app: true` | update the CLI, or `features: app: false` |
 | the build fails with a YAML error at a function (`Nested mappings are not allowed in compact mappings`) | YAML read `: ` inside the expression | put the whole `e::...` value in quotes |
 | a typed number above `max` is accepted | `max` limits the arrow keys only | add `validate` |
 
