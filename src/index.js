@@ -1,7 +1,9 @@
 import readline from 'node:readline';
 import Enquirer from 'enquirer';
 import keypress from 'enquirer/lib/keypress.js';
+import ArrayPrompt from 'enquirer/lib/types/array.js';
 import NumberPrompt from 'enquirer/lib/types/number.js';
+import utils from 'enquirer/lib/utils.js';
 
 /**
  * @typedef {Object} PromptConfig
@@ -271,8 +273,15 @@ class NonTtyKeySource {
                     }
                     matched.push(found);
                 }
+                const max = Number.isFinite(question.maxSelected) ? question.maxSelected : Infinity;
                 for (const c of selectable) c.enabled = false;
-                for (const c of matched) c.enabled = true;
+                let count = 0;
+                for (const c of matched) {
+                    if (!c.enabled && count < max) {
+                        c.enabled = true;
+                        count++;
+                    }
+                }
                 await onKeypress('\r', keypress('\r', { name: 'return' }));
                 return;
             }
@@ -320,8 +329,16 @@ class NonTtyKeySource {
         if (typeof this.stream.resume === 'function' && !this.ended) {
             this.stream.resume();
         }
-        if (this.queue.length > 0) void pump();
-        else if (this.ended) eofTimer = setTimeout(checkEof, 15);
+        // Defer the initial pump by one turn so async initialize() (e.g. TogglePrompt)
+        // finishes setting initial value before queued keys are delivered.
+        const kick = () => {
+            if (!active) return;
+            if (this.queue.length > 0) void pump();
+            else if (this.ended) eofTimer = setTimeout(checkEof, 15);
+        };
+        if (this.queue.length > 0 || this.ended) {
+            setImmediate(kick);
+        }
 
         return () => {
             active = false;
@@ -419,9 +436,83 @@ if (!NumberPrompt.prototype[NUMBER_PATCHED]) {
         if (typeof orig !== 'function') continue;
         NumberPrompt.prototype[method] = function patchedNav(...rest) {
             editedNumbers.add(this);
-            return orig.apply(this, rest);
+            if ((method === 'up' || method === 'down') && !Number.isFinite(this.toNumber(this.input))) {
+                this.input = '0';
+            }
+            const res = orig.apply(this, rest);
+            if (method === 'up' || method === 'down') {
+                this.cursor = String(this.input).length;
+            }
+            return res;
         };
     }
+}
+
+// Patch ArrayPrompt.prototype.number once so digit keys cannot select/toggle disabled
+// choices or separators (on both immediate and delayed multi-digit timer paths).
+const ARRAY_NUM_PATCHED = Symbol.for('@fnet/prompt.arrayNumberDisabledPatched');
+if (!ArrayPrompt.prototype[ARRAY_NUM_PATCHED]) {
+    ArrayPrompt.prototype[ARRAY_NUM_PATCHED] = true;
+    ArrayPrompt.prototype.number = function patchedArrayNumber(n) {
+        this.num += n;
+
+        const applyNumber = (num) => {
+            const i = Number(num);
+            if (i > this.choices.length - 1) return this.alert();
+
+            const focused = this.focused;
+            const choice = this.choices.find((ch) => i === ch.index);
+            if (!choice || this.isDisabled(choice) || choice.role === 'separator') {
+                return this.alert();
+            }
+
+            if (!choice.enabled && this.selected.length >= this.maxSelected) {
+                return this.alert();
+            }
+
+            if (this.visible.indexOf(choice) === -1) {
+                const choices = utils.reorder(this.choices);
+                const actualIdx = choices.indexOf(choice);
+
+                if (focused.index > actualIdx) {
+                    const start = choices.slice(actualIdx, actualIdx + this.limit);
+                    const end = choices.filter((ch) => !start.includes(ch));
+                    this.choices = start.concat(end);
+                } else {
+                    const pos = actualIdx - this.limit + 1;
+                    this.choices = choices.slice(pos).concat(choices.slice(0, pos));
+                }
+            }
+
+            this.index = this.choices.indexOf(choice);
+            this.toggle(this.focused);
+            return this.render();
+        };
+
+        clearTimeout(this.numberTimeout);
+
+        return new Promise((resolve) => {
+            const len = this.choices.length;
+            const num = this.num;
+
+            const handle = (val = false, res) => {
+                clearTimeout(this.numberTimeout);
+                if (val) res = applyNumber(num);
+                this.num = '';
+                resolve(res);
+            };
+
+            if (num === '0' || (num.length === 1 && Number(num + '0') > len)) {
+                return handle(true);
+            }
+
+            if (Number(num) > len) {
+                return handle(false, this.alert());
+            }
+
+            this.numberTimeout = setTimeout(() => handle(true), this.delay);
+        });
+    };
 }
 
 /**
