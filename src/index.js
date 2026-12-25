@@ -1,5 +1,7 @@
+import readline from 'node:readline';
 import Enquirer from 'enquirer';
 import keypress from 'enquirer/lib/keypress.js';
+import NumberPrompt from 'enquirer/lib/types/number.js';
 
 /**
  * @typedef {Object} PromptConfig
@@ -31,7 +33,7 @@ const { prompt } = Enquirer;
 //
 // enquirer reads keys through a readline interface, and readline closes that interface by
 // itself in two cases: on ctrl+c, and when the input ends (a pipe that is read to its end, a
-// program started without a terminal). Two things followed.
+// program started without a terminal). Three things followed:
 //
 //   1. When a prompt stops, enquirer pauses the interface and then closes it. Pausing an
 //      interface that is already closed throws in current Node.js and Bun
@@ -42,9 +44,14 @@ const { prompt } = Enquirer;
 //   2. When the input ended before the question was answered, the prompt was not told. It
 //      went on waiting for keys that could not come: Node.js left with no word, Bun hung.
 //
-// Both are mended where enquirer starts to listen for keys. Stopping no longer throws for an
-// interface that is closed, and the end of the input cancels a prompt that is still open,
-// with an error that says so.
+//   3. When stdin is not a terminal (a pipe or redirected file), creating and destroying a
+//      fresh readline interface per question buffers and drops keys meant for later questions
+//      (#5). Keep one key queue per non-TTY stream and feed Enquirer's own onKeypress one
+//      key at a time so every prompt type, validate, skip, result, and form stay Enquirer's.
+//
+//   4. A `number` prompt with an `initial` value seeds `this.input` with it and appends
+//      typed digits (18 + "42" -> 1842). Clear `initial` on the first typed digit/sign so
+//      typing replaces it while Enter keeps `initial` and arrows/backspace edit it (#10).
 //
 // enquirer is not maintained at the moment (2.4.1, 2023). This file is the one place that
 // knows it, so that it can be mended here, or replaced, without a change for the callers.
@@ -52,10 +59,302 @@ const { prompt } = Enquirer;
 // Set when the input ended under an open prompt; it is the reason that prompt was cancelled.
 let inputEnded;
 
+function setInputEnded(question) {
+    const asked = typeof question.options?.message === 'string' ? ` "${question.options.message}"` : '';
+    inputEnded = new Error(`The input ended before the question${asked} was answered. A prompt needs a terminal.`);
+    inputEnded.code = 'PROMPT_INPUT_ENDED';
+}
+
+const RAW_NAV_KEYS = new Set([
+    'up', 'down', 'left', 'right', 'escape', 'tab',
+    'home', 'end', 'pageup', 'pagedown', 'delete', 'insert',
+]);
+
+function matchChoice(choices, raw) {
+    const exact = choices.find((c) => {
+        if (typeof c === 'string') return c === raw;
+        return c?.name === raw || String(c?.value ?? '') === raw || c?.message === raw;
+    });
+    if (exact !== undefined) return exact;
+    const lower = raw.toLowerCase();
+    return choices.find((c) => {
+        if (typeof c === 'string') return c.toLowerCase() === lower;
+        return String(c?.name ?? '').toLowerCase() === lower
+            || String(c?.value ?? '').toLowerCase() === lower
+            || String(c?.message ?? '').toLowerCase() === lower;
+    });
+}
+
+async function showChoiceError(question, text) {
+    question.state.error = '\n' + question.styles.danger(`\n${question.symbols.pointer} ${text}`);
+    await question.render();
+    await question.alert();
+    question.state.error = undefined;
+}
+
+const nonTtySources = new WeakMap();
+
+class NonTtyKeySource {
+    constructor(stream) {
+        this.stream = stream;
+        this.queue = [];
+        this.ended = Boolean(stream.readableEnded || stream.destroyed);
+        this.lastWasCR = false;
+        this.discardUntilNewline = false;
+        this.midLine = false;
+        this.onAvailable = null;
+
+        readline.emitKeypressEvents(stream);
+
+        this.handleKeypress = (str, rawKey) => {
+            const key = keypress(str, rawKey);
+            const isCR = key.name === 'return' || str === '\r';
+            const isLF = key.name === 'enter' || str === '\n';
+            if (isLF && this.lastWasCR) {
+                this.lastWasCR = false;
+                return;
+            }
+            this.lastWasCR = isCR;
+            const isEnter = isCR || isLF;
+
+            if (this.discardUntilNewline) {
+                if (isEnter) this.discardUntilNewline = false;
+                return;
+            }
+            this.queue.push({ str, key, isEnter });
+            this.onAvailable?.();
+        };
+
+        this.handleEnd = () => {
+            this.ended = true;
+            this.onAvailable?.();
+        };
+
+        if (!this.ended) {
+            stream.on('keypress', this.handleKeypress);
+            stream.once('end', this.handleEnd);
+            stream.once('close', this.handleEnd);
+        }
+    }
+
+    discardRestOfLine() {
+        while (this.queue.length > 0) {
+            const next = this.queue.shift();
+            if (next.isEnter) {
+                this.discardUntilNewline = false;
+                return;
+            }
+        }
+        this.discardUntilNewline = true;
+    }
+
+    attach(question, onKeypress) {
+        const isChoicePrompt = question.type === 'select' || question.type === 'multiselect';
+        const clearsOnRefusal = !isChoicePrompt && question.type !== 'form';
+        let active = true;
+        let pumping = false;
+        let eofTimer = null;
+        let usedRawKeys = false;
+        let lineBuf = '';
+        let sentEofEnter = false;
+        let resetBeforeNextKey = false;
+
+        const clearEofTimer = () => {
+            if (eofTimer) {
+                clearTimeout(eofTimer);
+                eofTimer = null;
+            }
+        };
+
+        const checkEof = () => {
+            if (!active) return;
+            const { state } = question;
+            if (state.cancelled || state.closed) return;
+            if (this.queue.length > 0 || pumping) {
+                eofTimer = setTimeout(checkEof, 15);
+                return;
+            }
+            if (state.submitted || state.validating) {
+                eofTimer = setTimeout(checkEof, 25);
+                return;
+            }
+            if (this.midLine && !sentEofEnter) {
+                sentEofEnter = true;
+                this.midLine = false;
+                this.queue.push({ str: '\r', key: keypress('\r', { name: 'return' }), isEnter: true });
+                void pump();
+                return;
+            }
+            setInputEnded(question);
+            question.cancel();
+        };
+
+        const dispatchEntry = async (entry) => {
+            const { str, key, isEnter } = entry;
+            if (!isChoicePrompt || usedRawKeys) {
+                if (resetBeforeNextKey) {
+                    resetBeforeNextKey = false;
+                    if (typeof question.input === 'string') {
+                        question.input = '';
+                        question.cursor = 0;
+                    }
+                }
+                await onKeypress(str, key);
+                if (
+                    isEnter &&
+                    clearsOnRefusal &&
+                    !question.state.submitted &&
+                    !question.state.closed &&
+                    !question.state.cancelled
+                ) {
+                    resetBeforeNextKey = true;
+                }
+                return;
+            }
+
+            const isNavOrSpecial = Boolean(key.ctrl || key.meta || key.option || RAW_NAV_KEYS.has(key.name));
+            const isLeadingSpace = question.type === 'multiselect' && lineBuf === '' && key.name === 'space';
+            if (isNavOrSpecial || isLeadingSpace) {
+                usedRawKeys = true;
+                await onKeypress(str, key);
+                return;
+            }
+
+            if (isEnter) {
+                const rawLine = lineBuf;
+                lineBuf = '';
+                if (rawLine === '') {
+                    await onKeypress('\r', keypress('\r', { name: 'return' }));
+                    return;
+                }
+                const choices = question.choices || [];
+                const selectable = choices.filter((c) => !c.disabled && c.role !== 'separator' && c.role !== 'heading');
+                const trimmed = rawLine.trim();
+
+                if (question.type === 'select') {
+                    const found = matchChoice(selectable, trimmed);
+                    if (!found) {
+                        if (/^\d+$/.test(trimmed)) {
+                            for (const ch of trimmed) {
+                                await onKeypress(ch, keypress(ch));
+                            }
+                            await onKeypress('\r', keypress('\r', { name: 'return' }));
+                            return;
+                        }
+                        await showChoiceError(question, `Invalid choice: "${trimmed}"`);
+                        return;
+                    }
+                    question.index = choices.indexOf(found);
+                    await onKeypress('\r', keypress('\r', { name: 'return' }));
+                    return;
+                }
+
+                const tokens = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+                if (tokens.length === 0) {
+                    await showChoiceError(question, 'Invalid choice: ""');
+                    return;
+                }
+                const exactSingle = matchChoice(selectable, trimmed);
+                if (/^\d+$/.test(trimmed) && !exactSingle) {
+                    for (const ch of trimmed) {
+                        await onKeypress(ch, keypress(ch));
+                    }
+                    await onKeypress('\r', keypress('\r', { name: 'return' }));
+                    return;
+                }
+                const matched = [];
+                for (const tok of tokens) {
+                    const found = matchChoice(selectable, tok);
+                    if (!found) {
+                        await showChoiceError(question, `Invalid choice: "${tok}"`);
+                        return;
+                    }
+                    matched.push(found);
+                }
+                for (const c of selectable) c.enabled = false;
+                for (const c of matched) c.enabled = true;
+                await onKeypress('\r', keypress('\r', { name: 'return' }));
+                return;
+            }
+
+            if (key.name === 'backspace') {
+                lineBuf = lineBuf.slice(0, -1);
+                return;
+            }
+
+            if (typeof str === 'string' && str.length > 0 && str >= ' ') {
+                lineBuf += str;
+            }
+        };
+
+        const pump = async () => {
+            if (pumping || !active) return;
+            pumping = true;
+            clearEofTimer();
+            try {
+                while (active && this.queue.length > 0) {
+                    const { state } = question;
+                    if (state.cancelled || state.closed || state.submitted) break;
+                    const entry = this.queue.shift();
+                    this.midLine = !entry.isEnter;
+                    await dispatchEntry(entry);
+                }
+            } finally {
+                pumping = false;
+                if (active && this.ended && this.queue.length === 0) {
+                    clearEofTimer();
+                    eofTimer = setTimeout(checkEof, 15);
+                }
+            }
+        };
+
+        this.onAvailable = () => {
+            if (!active) return;
+            if (this.queue.length > 0) void pump();
+            else if (this.ended) {
+                clearEofTimer();
+                eofTimer = setTimeout(checkEof, 15);
+            }
+        };
+
+        if (typeof this.stream.resume === 'function' && !this.ended) {
+            this.stream.resume();
+        }
+        if (this.queue.length > 0) void pump();
+        else if (this.ended) eofTimer = setTimeout(checkEof, 15);
+
+        return () => {
+            active = false;
+            clearEofTimer();
+            if (this.onAvailable) this.onAvailable = null;
+            if (this.midLine && !question.state.cancelled) {
+                this.discardRestOfLine();
+            }
+            this.midLine = false;
+            if (typeof this.stream.pause === 'function' && !this.ended) {
+                this.stream.pause();
+            }
+        };
+    }
+}
+
+function getNonTtySource(stream) {
+    let source = nonTtySources.get(stream);
+    if (!source) {
+        source = new NonTtyKeySource(stream);
+        nonTtySources.set(stream, source);
+    }
+    return source;
+}
+
 const listen = keypress.listen;
 keypress.listen = (question, onKeypress) => {
-    const stop = listen(question, onKeypress);
     const { stdin } = question;
+    if (stdin && !stdin.isTTY) {
+        return getNonTtySource(stdin).attach(question, onKeypress);
+    }
+
+    const stop = listen(question, onKeypress);
     let timer;
 
     // Keys that arrived together with the end are handled first, and so is a validation that
@@ -67,9 +366,7 @@ keypress.listen = (question, onKeypress) => {
             timer = setTimeout(check, 50);
             return;
         }
-        const asked = typeof question.options?.message === 'string' ? ` "${question.options.message}"` : '';
-        inputEnded = new Error(`The input ended before the question${asked} was answered. A prompt needs a terminal.`);
-        inputEnded.code = 'PROMPT_INPUT_ENDED';
+        setInputEnded(question);
         question.cancel();
     };
     const onEnd = () => { timer = setTimeout(check, 50); };
@@ -88,6 +385,45 @@ keypress.listen = (question, onKeypress) => {
     };
 };
 
+// Patch NumberPrompt once so typing replaces `initial` instead of appending to it (#10).
+const NUMBER_PATCHED = Symbol.for('@fnet/prompt.numberInitialPatched');
+const editedNumbers = new WeakSet();
+if (!NumberPrompt.prototype[NUMBER_PATCHED]) {
+    NumberPrompt.prototype[NUMBER_PATCHED] = true;
+
+    const origNumber = NumberPrompt.prototype.number;
+    const origAppend = NumberPrompt.prototype.append;
+    const clearInitialOnce = (self) => {
+        if (editedNumbers.has(self)) return;
+        editedNumbers.add(self);
+        if (self.initial !== '' && self.input === String(self.initial)) {
+            self.input = '';
+            self.cursor = 0;
+        }
+    };
+
+    NumberPrompt.prototype.number = function patchedNumber(ch) {
+        clearInitialOnce(this);
+        return origNumber.call(this, ch);
+    };
+
+    NumberPrompt.prototype.append = function patchedAppend(ch) {
+        if (/[-+.]/.test(ch)) {
+            clearInitialOnce(this);
+        }
+        return origAppend.call(this, ch);
+    };
+
+    for (const method of ['up', 'down', 'delete', 'left', 'right']) {
+        const orig = NumberPrompt.prototype[method];
+        if (typeof orig !== 'function') continue;
+        NumberPrompt.prototype[method] = function patchedNav(...rest) {
+            editedNumbers.add(this);
+            return orig.apply(this, rest);
+        };
+    }
+}
+
 /**
  * Creates and handles interactive command-line prompts
  * @param {Input} args - Prompt configuration object or array of configurations
@@ -99,7 +435,7 @@ keypress.listen = (question, onKeypress) => {
  * const response = await prompt({
  *   message: 'What is your name?'
  * });
- * 
+ *
  * @example
  * // Multiple prompts
  * const response = await prompt([
