@@ -382,6 +382,20 @@ describe('@fnet/prompt non-TTY key queue (#5)', () => {
       '2\n'
     ), 'select-digit-separator-pipe');
     expect(parseMarker(rSep.stdout)).toEqual({ i: 'green' });
+
+    const rTwelve = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const choices = Array.from({ length: 12 }, (_, idx) => (idx === 2 ? { name: 'c2', disabled: true } : 'c' + idx));
+       const res = await prompt({
+         type: 'select',
+         name: 'i',
+         message: 'Sel12?',
+         choices,
+       });
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      '2\n'
+    ), 'select-digit-disabled-12-pipe');
+    expect(parseMarker(rTwelve.stdout)).toEqual({ i: 'c0' });
   });
 
   test('confirm followed by toggle with piped "y\\ntrue\\n" returns true', () => {
@@ -431,6 +445,52 @@ describe.skipIf(!HAS_PYTHON || process.platform === 'win32')('@fnet/prompt PTY n
       ), `number-arrow-cursor-${initial}`);
       expect(parseMarker(r.stdout)).toEqual({ n: expected });
     }
+  }, 20_000);
+
+  test('number treats unfinished input ("-", ".") as 0 on arrow press instead of "NaN"', () => {
+    const cases = [
+      [[['-', 0.1], ['\x1b[A', 0.15], ['\r', 0.2]], 1],
+      [[['.', 0.1], ['\x1b[B', 0.15], ['\r', 0.2]], -1],
+    ];
+    for (const [inputs, expected] of cases) {
+      const r = mustPass(runPty(
+        `import prompt from ${JSON.stringify(SRC)};
+         const res = await prompt({ type: 'number', name: 'n', message: 'Num?', initial: 18 });
+         console.log('\\n__JSON__:' + JSON.stringify(res));`,
+        inputs
+      ), `number-unfinished-arrow-${expected}`);
+      expect(r.stdout).not.toContain('NaN');
+      expect(parseMarker(r.stdout)).toEqual({ n: expected });
+    }
+  }, 20_000);
+
+  test('select with 12 or 45 choices ignores digit keys for disabled choices (delayed timer path)', () => {
+    const r12 = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const choices = Array.from({ length: 12 }, (_, idx) => (idx === 1 ? { name: 'c1', disabled: true } : 'c' + idx));
+       const res = await prompt({ type: 'select', name: 'i', message: 'Sel12?', choices });
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      [['1', 0.15], ['\r', 0.2]]
+    ), 'select-12-disabled-c1-pty');
+    expect(parseMarker(r12.stdout)).toEqual({ i: 'c0' });
+
+    const r12TwoDigit = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const choices = Array.from({ length: 12 }, (_, idx) => (idx === 10 ? { name: 'c10', disabled: true } : 'c' + idx));
+       const res = await prompt({ type: 'select', name: 'i', message: 'Sel12b?', choices });
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      [['1', 0.05], ['0', 0.15], ['\r', 0.2]]
+    ), 'select-12-disabled-c10-pty');
+    expect(parseMarker(r12TwoDigit.stdout)).toEqual({ i: 'c0' });
+
+    const r45 = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const choices = Array.from({ length: 45 }, (_, idx) => (idx === 2 ? { name: 'c2', disabled: true } : 'c' + idx));
+       const res = await prompt({ type: 'select', name: 'i', message: 'Sel45?', choices });
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      [['2', 0.15], ['\r', 0.2]]
+    ), 'select-45-disabled-c2-pty');
+    expect(parseMarker(r45.stdout)).toEqual({ i: 'c0' });
   }, 20_000);
 
   test('Ctrl+C rejects with PROMPT_CANCELLED', () => {
