@@ -271,6 +271,57 @@ describe('@fnet/prompt non-TTY key queue (#5)', () => {
     expect(r.stdout).toContain('Invalid choice: "nope"');
     expect(parseMarker(r.stdout)).toEqual({ code: 'PROMPT_INPUT_ENDED' });
   });
+
+  test('last line without trailing newline is submitted; empty rest throws PROMPT_INPUT_ENDED', () => {
+    const r1 = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       console.log('\\n__JSON__:' + JSON.stringify(await prompt({ message: 'Name?' })));`,
+      'Ada'
+    ), 'no-newline-single');
+    expect(parseMarker(r1.stdout)).toEqual({ input: 'Ada' });
+
+    const r2 = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       console.log('\\n__JSON__:' + JSON.stringify(await prompt({ type: 'select', name: 'c', message: 'Pick?', choices: ['alpha', 'beta'] })));`,
+      'beta'
+    ), 'no-newline-select');
+    expect(parseMarker(r2.stdout)).toEqual({ c: 'beta' });
+
+    const r3 = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       try {
+         await prompt([
+           { name: 'a', message: 'A?' },
+           { name: 'b', message: 'B?' },
+         ]);
+         console.log('\\n__JSON__:UNEXPECTED');
+       } catch (e) {
+         console.log('\\n__JSON__:' + JSON.stringify({ code: e.code }));
+       }`,
+      'Ada'
+    ), 'no-newline-second-eof');
+    expect(parseMarker(r3.stdout)).toEqual({ code: 'PROMPT_INPUT_ENDED' });
+  });
+
+  test('select/multiselect digits act as 0-based enquirer keys unless a choice is named that digit', () => {
+    const r = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const res = await prompt([
+         { type: 'select', name: 'idx', message: 'Idx?', choices: ['zero', 'one', 'two'] },
+         { type: 'select', name: 'named', message: 'Named?', choices: ['2', 'other'] },
+         { type: 'multiselect', name: 'midx', message: 'MIdx?', choices: ['zero', 'one', 'two'] },
+         { type: 'multiselect', name: 'mnamed', message: 'MNamed?', choices: ['other', '2'] },
+       ]);
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      '2\n2\n2\n2\n'
+    ), 'digits-select-multi');
+    expect(parseMarker(r.stdout)).toEqual({
+      idx: 'two',
+      named: '2',
+      midx: ['two'],
+      mnamed: ['2'],
+    });
+  });
 });
 
 describe.skipIf(!HAS_PYTHON || process.platform === 'win32')('@fnet/prompt PTY number initial (#10) and 0.2.17 transcript parity', () => {

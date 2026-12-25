@@ -155,6 +155,7 @@ class NonTtyKeySource {
         let eofTimer = null;
         let usedRawKeys = false;
         let lineBuf = '';
+        let sentEofEnter = false;
 
         const clearEofTimer = () => {
             if (eofTimer) {
@@ -173,6 +174,13 @@ class NonTtyKeySource {
             }
             if (state.submitted || state.validating) {
                 eofTimer = setTimeout(checkEof, 25);
+                return;
+            }
+            if (this.midLine && !sentEofEnter) {
+                sentEofEnter = true;
+                this.midLine = false;
+                this.queue.push({ str: '\r', key: keypress('\r', { name: 'return' }), isEnter: true });
+                void pump();
                 return;
             }
             setInputEnded(question);
@@ -208,6 +216,13 @@ class NonTtyKeySource {
                 if (question.type === 'select') {
                     const found = matchChoice(selectable, trimmed);
                     if (!found) {
+                        if (/^\d+$/.test(trimmed)) {
+                            for (const ch of trimmed) {
+                                await onKeypress(ch, keypress(ch));
+                            }
+                            await onKeypress('\r', keypress('\r', { name: 'return' }));
+                            return;
+                        }
                         await showChoiceError(question, `Invalid choice: "${trimmed}"`);
                         return;
                     }
@@ -219,6 +234,14 @@ class NonTtyKeySource {
                 const tokens = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
                 if (tokens.length === 0) {
                     await showChoiceError(question, 'Invalid choice: ""');
+                    return;
+                }
+                const exactSingle = matchChoice(selectable, trimmed);
+                if (/^\d+$/.test(trimmed) && !exactSingle) {
+                    for (const ch of trimmed) {
+                        await onKeypress(ch, keypress(ch));
+                    }
+                    await onKeypress('\r', keypress('\r', { name: 'return' }));
                     return;
                 }
                 const matched = [];

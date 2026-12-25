@@ -562,11 +562,17 @@ A flow catches it with `try` and `except`:
 
 Without a `try`, the flow stops, the message is printed and the program ends with exit code 1.
 
-An answer can also come through a pipe: `echo Ada | fnet cli` answers the question and the flow
-goes on. A pipe answers one question only. The keys for the questions after the first are lost,
-and the second question ends with `PROMPT_INPUT_ENDED`. A program that has to answer several
-questions without a person drives a pseudo terminal, or the flow takes those values as `params`
-and asks only for what is missing.
+Answers can also come through a pipe or redirected file, one line per question:
+`printf 'Ada\nblue\n' | fnet cli` answers the first question with `Ada` and the second with
+`blue`, and a last line without a trailing newline (`printf 'Ada' | fnet cli`) is submitted
+as if Enter followed it. An empty rest throws `PROMPT_INPUT_ENDED`. On `select` and
+`multiselect`, a plain-text line picks choices by `name`, `value`, or `message` (comma-separated
+for `multiselect`); an unknown choice name is refused with an error and asked again. A line
+containing only digits that does not name a choice is still passed through as enquirer's
+0-based index key.
+
+A `confirm` answer that finishes mid-line (such as `y` in `yes\n`) discards the rest of that
+line including its newline so the next question receives the following line.
 
 **In 0.2.16 and before**, on Node.js 24 and Bun 1.4, none of this can be caught: ctrl+c ends
 the program with `ERR_USE_AFTER_CLOSE: readline was closed`, a piped answer is read and then the
@@ -641,7 +647,10 @@ try {
 
 ## Limits
 
-- A question needs a terminal. A pipe can answer one question, not a series.
+- Over a pipe, answers are read one line per question (with `select` and `multiselect` accepting
+  choices by name, value, or message; a line of digits that names no choice keeps enquirer's
+  0-based index behavior). An empty rest when a question still waits fails with
+  `PROMPT_INPUT_ENDED`.
 - A plain list of questions under `prompt:` asks only the first; use the list inside a list.
 - `select`, `multiselect`, `autocomplete` and `sort` answer with names; values need a `result`
   function.
