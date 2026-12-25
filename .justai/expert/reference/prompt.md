@@ -36,6 +36,8 @@ queries:
   - "What happens when the user presses ctrl+c at a question?"
   - "Can a flow that asks questions run without a terminal?"
   - "Can an agent or a script answer the questions of a flow?"
+  - "How do I answer several questions of a flow through a pipe?"
+  - "How do I choose an option of a select from a script?"
   - "Does @fnet/prompt support everything enquirer supports?"
   - "How do I build an interactive command line program with Flownet?"
 
@@ -562,24 +564,35 @@ A flow catches it with `try` and `except`:
 
 Without a `try`, the flow stops, the message is printed and the program ends with exit code 1.
 
-Answers can also come through a pipe or redirected file, one line per question:
-`printf 'Ada\nblue\n' | fnet cli` answers the first question with `Ada` and the second with
-`blue`, and a last line without a trailing newline (`printf 'Ada' | fnet cli`) is submitted
-as if Enter followed it. An empty rest throws `PROMPT_INPUT_ENDED`. On `select` and
-`multiselect`, a plain-text line picks choices by `name`, `value`, or `message` (comma-separated
-for `multiselect`); an unknown choice name is refused with an error and asked again. A line
-containing only digits that does not name a choice is still passed through as enquirer's
-0-based index key.
-
-A `confirm` answer that finishes mid-line (such as `y` in `yes\n`) discards the rest of that
-line including its newline so the next question receives the following line.
-
 **In 0.2.16 and before**, on Node.js 24 and Bun 1.4, none of this can be caught: ctrl+c ends
 the program with `ERR_USE_AFTER_CLOSE: readline was closed`, a piped answer is read and then the
 same error follows (Bun hangs), and with no input Node.js leaves without a word (exit code 13)
 while Bun hangs. The cause is in enquirer: it pauses a readline interface that readline has
 already closed, outside the promise of the question. The node mends that where enquirer starts
 to listen for keys (`fnetai/prompt#2`).
+
+## Answer the questions from a pipe or a script
+
+A flow that asks can be answered without a person: one line per question (since 0.2.18).
+
+```bash
+printf 'Ada\nblue\ny\n' | fnet cli
+```
+
+The first question gets `Ada`, a `select` after it the choice `blue`, a `confirm` after that `y`.
+
+- **An empty line** takes the `initial` of the question.
+- **The last line** needs no newline at its end.
+- **No line left** while a question still waits: `PROMPT_INPUT_ENDED`.
+- **`select` and `multiselect`** take the choice by its name, value or message, several with commas:
+  `red, blue`. A name that is no choice is refused, and the next line is taken as the answer. A line
+  of digits that names no choice is the position of the choice, counted from 0, as the digit keys in
+  a terminal.
+- **`validate` refuses a line:** the next line takes its place.
+- **`confirm`** is answered by the first letter; the rest of the line (`es` of `yes`) is dropped.
+
+**In 0.2.17 and before** a pipe answers the first question only, the other lines are lost, and a
+`select` answers with its first choice whatever the line says.
 
 ## In a tool of an MCP server
 
