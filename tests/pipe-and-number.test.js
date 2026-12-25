@@ -61,7 +61,10 @@ while time.time() < deadline:
                 break
         break
 os.close(master)
-if proc.poll() is None:
+# The terminal closes a moment before the program can be collected, so wait for it.
+try:
+    proc.wait(timeout=max(0.0, deadline - time.time()))
+except subprocess.TimeoutExpired:
     proc.kill(); proc.wait()
     print("TIMEOUT")
     sys.exit(99)
