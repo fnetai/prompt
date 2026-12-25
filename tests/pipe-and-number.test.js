@@ -239,7 +239,7 @@ describe('@fnet/prompt non-TTY key queue (#5)', () => {
          { name: 'skipped', message: 'Skip?', skip: true, initial: 'def' },
        ]);
        console.log('\\n__JSON__:' + JSON.stringify(res));`,
-      'b\nGreen Color\n\n\x1b[B\rA, c\n\x1b[B \runknown\nbeta\nm1, nope\nm2\nbad\n\b\b\bok@x.com\n'
+      'b\nGreen Color\n\n\x1b[B\rA, c\n\x1b[B \runknown\nbeta\nm1, nope\nm2\nbad\nok@x.com\n'
     ), 'select-multi-all');
     expect(r.stdout).toContain('Invalid choice: "unknown"');
     expect(r.stdout).toContain('Invalid choice: "nope"');
@@ -301,6 +301,21 @@ describe('@fnet/prompt non-TTY key queue (#5)', () => {
       'Ada'
     ), 'no-newline-second-eof');
     expect(parseMarker(r3.stdout)).toEqual({ code: 'PROMPT_INPUT_ENDED' });
+  });
+
+  test('refused line from validate is replaced by the next piped line (not appended)', () => {
+    const r = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const res = await prompt({
+         name: 'word',
+         message: 'Word?',
+         validate: (v) => v.length > 2 || 'short',
+       });
+       console.log('\\n__JSON__:' + JSON.stringify(res));`,
+      'x\nlong\n'
+    ), 'validate-replace-line');
+    expect(r.stdout).toContain('short');
+    expect(parseMarker(r.stdout)).toEqual({ word: 'long' });
   });
 
   test('select/multiselect digits act as 0-based enquirer keys unless a choice is named that digit', () => {

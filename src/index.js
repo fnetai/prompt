@@ -150,12 +150,14 @@ class NonTtyKeySource {
 
     attach(question, onKeypress) {
         const isChoicePrompt = question.type === 'select' || question.type === 'multiselect';
+        const clearsOnRefusal = !isChoicePrompt && question.type !== 'form';
         let active = true;
         let pumping = false;
         let eofTimer = null;
         let usedRawKeys = false;
         let lineBuf = '';
         let sentEofEnter = false;
+        let resetBeforeNextKey = false;
 
         const clearEofTimer = () => {
             if (eofTimer) {
@@ -190,7 +192,23 @@ class NonTtyKeySource {
         const dispatchEntry = async (entry) => {
             const { str, key, isEnter } = entry;
             if (!isChoicePrompt || usedRawKeys) {
+                if (resetBeforeNextKey) {
+                    resetBeforeNextKey = false;
+                    if (typeof question.input === 'string') {
+                        question.input = '';
+                        question.cursor = 0;
+                    }
+                }
                 await onKeypress(str, key);
+                if (
+                    isEnter &&
+                    clearsOnRefusal &&
+                    !question.state.submitted &&
+                    !question.state.closed &&
+                    !question.state.cancelled
+                ) {
+                    resetBeforeNextKey = true;
+                }
                 return;
             }
 
