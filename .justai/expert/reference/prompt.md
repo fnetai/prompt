@@ -596,10 +596,10 @@ The first question gets `Ada`, a `select` after it the choice `blue`, a `confirm
 
 ## In a tool of an MCP server
 
-When the flow runs as a tool of an MCP server (a flow that says `tool:`, built with the bun
-runtime and the MCP SDK v2), a `prompt` step does not use the terminal: the question goes to
-the client of the server as an MCP elicitation, a form of flat fields, and the step gets the
-same answer it gets in a terminal. The same flow asks a person at a terminal, or an assistant
+When the flow runs as a tool of an MCP server (a flow that says `tool:`, built with the Bun
+runtime and the MCP SDK v2, or with the Rust runtime in a CLI newer than 1.73.0), a `prompt`
+step does not use the terminal: the question goes to the client of the server as an MCP
+elicitation, a form of flat fields, and the step gets the same answer it gets in a terminal. The same flow asks a person at a terminal, or an assistant
 and the person behind it.
 
 ```yaml
