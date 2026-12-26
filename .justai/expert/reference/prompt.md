@@ -20,6 +20,9 @@ queries:
   # Questions
   - "Does a prompt step work when the flow is an MCP tool?"
   - "Can a prompt step ask an MCP client instead of the terminal?"
+  - "Can a prompt step ask in an MCP resource or a prompt-template?"
+  - "What happens to a prompt step in a flow that runs as an HTTP server?"
+  - "Why do I get PROMPT_NOT_ASKED?"
   - "How do I ask the user a question in a flow?"
   - "What is the prompt step of a flow?"
   - "What is @fnet/prompt?"
@@ -599,8 +602,9 @@ The first question gets `Ada`, a `select` after it the choice `blue`, a `confirm
 When the flow runs as a tool of an MCP server (a flow that says `tool:`, built with the Bun
 runtime and the MCP SDK v2, or with the Rust runtime in a CLI newer than 1.73.0), a `prompt`
 step does not use the terminal: the question goes to the client of the server as an MCP
-elicitation, a form of flat fields, and the step gets the same answer it gets in a terminal. The same flow asks a person at a terminal, or an assistant
-and the person behind it.
+elicitation, a form of flat fields, and the step gets the same answer it gets in a terminal. The
+same flow asks a person at a terminal, or an assistant and the person behind it. A flow that says
+`resource:` or `prompt-template:` asks the client in the same way.
 
 ```yaml
 order:
@@ -631,6 +635,31 @@ order:
 The tool side, the clients it serves and how to play it: `reference/mcp.md` and
 `let-an-mcp-tool-ask-the-user.md` of the Flownet CLI (`fnetai/cli`), and its reference flows
 `fnet-reference/fnet/mcp/07.yml` and `08.yml`.
+
+## Where nobody can answer
+
+A flow can run where there is no person to ask and no client that takes a question. A CLI newer
+than 1.73.0 then refuses the question at once, instead of waiting for an answer that cannot come:
+
+```text
+Cannot ask 'prompt' in a non-interactive mode; run the flow in a terminal.
+```
+
+The error has the code `PROMPT_NOT_ASKED`, and `try` / `except` catches it.
+
+| The flow runs as | Bun runtime | Rust runtime |
+| --- | --- | --- |
+| a program (the default mode) | asks | asks |
+| `tool:`, `resource:`, `prompt-template:` of an MCP server, `skill:` of an A2A agent | the client is asked | the client is asked |
+| `http`, `webhook`, `websocket` | asks when the server was started in a terminal, else refuses | refuses |
+| `pipeline`, `call` | refuses | refuses |
+
+`PROMPT_NOT_ASKED` says that nobody was asked. `PROMPT_INPUT_ENDED` is another one: the question
+was asked, and the input ended before an answer came.
+
+Up to 1.73.0 a Bun flow asked in these places all the same: it waited without an end, or took the
+next text on its input for the answer. To give a server its answers, pass them as params
+and ask only for what is missing, as `order` does above.
 
 ## From JavaScript
 
