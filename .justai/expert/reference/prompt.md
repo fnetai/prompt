@@ -549,11 +549,11 @@ From `@fnet/prompt` 0.2.17 on, both are an error of the step, with a message and
 | --- | --- | --- |
 | ctrl+c, escape | `PROMPT_CANCELLED` | `The question was cancelled.` |
 | the input ended | `PROMPT_INPUT_ENDED` | `The input ended before the question "..." was answered. A prompt needs a terminal.` |
-| aborted via `options.signal` | `RUN_STOPPED` | `The run was stopped.` |
+| aborted via `options.signal` (0.2.19 on) | `RUN_STOPPED` | `The run was stopped.` |
 
 ### Aborting with `options.signal`
 
-JavaScript callers can pass an optional second argument `{ signal }` (`AbortSignal`):
+From 0.2.19 on, JavaScript callers can pass an optional second argument `{ signal }` (`AbortSignal`):
 
 ```js
 const ac = new AbortController();

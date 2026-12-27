@@ -414,6 +414,7 @@ keypress.listen = (question, onKeypress) => {
             ttySessions.set(stdin, ttySession);
         }
         ttySession.count++;
+        if (ttySession.count > 1) ttySession.shared = true;
     }
 
     const stop = listen(question, onKeypress);
@@ -453,9 +454,12 @@ keypress.listen = (question, onKeypress) => {
                 } catch { /* ignore closed tty */ }
             } else {
                 ttySessions.delete(stdin);
-                try {
-                    stdin.setRawMode(ttySession.initialRaw);
-                } catch { /* ignore closed tty */ }
+                // A question that was alone leaves the terminal as enquirer leaves it.
+                if (ttySession.shared) {
+                    try {
+                        stdin.setRawMode(ttySession.initialRaw);
+                    } catch { /* ignore closed tty */ }
+                }
             }
         }
     };
