@@ -61,6 +61,29 @@ const { prompt } = Enquirer;
 // Set when the input ended under an open prompt; it is the reason that prompt was cancelled.
 let inputEnded;
 
+function makeRunStoppedError() {
+    const err = new Error('The run was stopped.');
+    err.code = 'RUN_STOPPED';
+    return err;
+}
+
+function cancelQuestionOnAbort(question) {
+    if (!question || question.state?.closed || question.state?.cancelled) return;
+    question.state.cancelled = question.state.submitted = true;
+    try {
+        if (question.stdout?.isTTY && typeof question.clear === 'function') {
+            question.clear(question.state?.size || 0);
+        }
+    } catch { /* ignore output errors during abort */ }
+    try {
+        question.state.closed = true;
+        question.emit('close');
+    } catch { /* ignore close errors during abort */ }
+    try {
+        question.emit('cancel', '');
+    } catch { /* ignore cancel errors during abort */ }
+}
+
 function setInputEnded(question) {
     const asked = typeof question.options?.message === 'string' ? ` "${question.options.message}"` : '';
     inputEnded = new Error(`The input ended before the question${asked} was answered. A prompt needs a terminal.`);
@@ -95,6 +118,7 @@ async function showChoiceError(question, text) {
 }
 
 const nonTtySources = new WeakMap();
+const ttySessions = new WeakMap();
 
 class NonTtyKeySource {
     constructor(stream) {
@@ -104,7 +128,7 @@ class NonTtyKeySource {
         this.lastWasCR = false;
         this.discardUntilNewline = false;
         this.midLine = false;
-        this.onAvailable = null;
+        this.activeListeners = [];
 
         readline.emitKeypressEvents(stream);
 
@@ -124,12 +148,12 @@ class NonTtyKeySource {
                 return;
             }
             this.queue.push({ str, key, isEnter });
-            this.onAvailable?.();
+            this.notifyAvailable();
         };
 
         this.handleEnd = () => {
             this.ended = true;
-            this.onAvailable?.();
+            this.notifyAvailable();
         };
 
         if (!this.ended) {
@@ -137,6 +161,11 @@ class NonTtyKeySource {
             stream.once('end', this.handleEnd);
             stream.once('close', this.handleEnd);
         }
+    }
+
+    notifyAvailable() {
+        const fn = this.activeListeners[this.activeListeners.length - 1];
+        if (fn) fn();
     }
 
     discardRestOfLine() {
@@ -317,7 +346,7 @@ class NonTtyKeySource {
             }
         };
 
-        this.onAvailable = () => {
+        const listener = () => {
             if (!active) return;
             if (this.queue.length > 0) void pump();
             else if (this.ended) {
@@ -325,6 +354,7 @@ class NonTtyKeySource {
                 eofTimer = setTimeout(checkEof, 15);
             }
         };
+        this.activeListeners.push(listener);
 
         if (typeof this.stream.resume === 'function' && !this.ended) {
             this.stream.resume();
@@ -343,13 +373,18 @@ class NonTtyKeySource {
         return () => {
             active = false;
             clearEofTimer();
-            if (this.onAvailable) this.onAvailable = null;
+            const idx = this.activeListeners.lastIndexOf(listener);
+            if (idx !== -1) this.activeListeners.splice(idx, 1);
             if (this.midLine && !question.state.cancelled) {
                 this.discardRestOfLine();
             }
             this.midLine = false;
-            if (typeof this.stream.pause === 'function' && !this.ended) {
-                this.stream.pause();
+            if (this.activeListeners.length === 0) {
+                if (typeof this.stream.pause === 'function' && !this.ended) {
+                    this.stream.pause();
+                }
+            } else if (this.queue.length > 0 || this.ended) {
+                this.notifyAvailable();
             }
         };
     }
@@ -369,6 +404,17 @@ keypress.listen = (question, onKeypress) => {
     const { stdin } = question;
     if (stdin && !stdin.isTTY) {
         return getNonTtySource(stdin).attach(question, onKeypress);
+    }
+
+    let ttySession = null;
+    if (stdin && stdin.isTTY) {
+        ttySession = ttySessions.get(stdin);
+        if (!ttySession) {
+            ttySession = { count: 0, initialRaw: Boolean(stdin.isRaw) };
+            ttySessions.set(stdin, ttySession);
+        }
+        ttySession.count++;
+        if (ttySession.count > 1) ttySession.shared = true;
     }
 
     const stop = listen(question, onKeypress);
@@ -398,6 +444,23 @@ keypress.listen = (question, onKeypress) => {
             stop();
         } catch (error) {
             if (error?.code !== 'ERR_USE_AFTER_CLOSE') throw error;
+        }
+        if (ttySession) {
+            ttySession.count = Math.max(0, ttySession.count - 1);
+            if (ttySession.count > 0) {
+                try {
+                    stdin.setRawMode(true);
+                    if (typeof stdin.resume === 'function') stdin.resume();
+                } catch { /* ignore closed tty */ }
+            } else {
+                ttySessions.delete(stdin);
+                // A question that was alone leaves the terminal as enquirer leaves it.
+                if (ttySession.shared) {
+                    try {
+                        stdin.setRawMode(ttySession.initialRaw);
+                    } catch { /* ignore closed tty */ }
+                }
+            }
         }
     };
 };
@@ -518,9 +581,11 @@ if (!ArrayPrompt.prototype[ARRAY_NUM_PATCHED]) {
 /**
  * Creates and handles interactive command-line prompts
  * @param {Input} args - Prompt configuration object or array of configurations
+ * @param {Object} [options] - Optional execution options
+ * @param {AbortSignal} [options.signal] - Optional signal that aborts the open prompt with code RUN_STOPPED
  * @returns {Promise<Output>} Object containing prompt responses
- * @throws {Error} With code PROMPT_CANCELLED when the user cancels (ctrl+c), and with code
- *   PROMPT_INPUT_ENDED when the input ends before an answer (no terminal)
+ * @throws {Error} With code RUN_STOPPED when aborted via options.signal, PROMPT_CANCELLED when
+ *   the user cancels (ctrl+c), and PROMPT_INPUT_ENDED when the input ends before an answer (no terminal)
  * @example
  * // Single prompt
  * const response = await prompt({
@@ -542,7 +607,12 @@ if (!ArrayPrompt.prototype[ARRAY_NUM_PATCHED]) {
  *   }
  * ]);
  */
-export default async (args) => {
+export default async (args, options = {}) => {
+    const signal = options?.signal;
+    if (signal?.aborted) {
+        throw makeRunStoppedError();
+    }
+
     if (Array.isArray(args)) {
         args = args.map((item, index) => {
             if (typeof item === 'object' && item !== null) {
@@ -556,10 +626,70 @@ export default async (args) => {
         args.name = args.name || 'input';
     }
 
+    const abortState = signal ? { signal, aborted: false, question: null } : null;
+    const onAbort = abortState ? () => {
+        if (abortState.aborted) return;
+        abortState.aborted = true;
+        const question = abortState.question;
+        abortState.question = null;
+        if (question && !question.state?.closed && !question.state?.cancelled) {
+            cancelQuestionOnAbort(question);
+        }
+    } : null;
+
+    if (abortState) {
+        signal.addEventListener('abort', onAbort, { once: true });
+    }
+
     inputEnded = undefined;
     try {
-        return await prompt(args);
+        let res;
+        if (abortState) {
+            // Dedicated Enquirer instance per signalled call so concurrent prompts
+            // never overwrite each other's abort state.
+            const enquirer = new Enquirer();
+            enquirer.on('prompt', (question) => {
+                abortState.question = question;
+                const origInit = question.initialize?.bind(question);
+                if (origInit) {
+                    question.initialize = async () => {
+                        if (abortState.aborted) {
+                            cancelQuestionOnAbort(question);
+                            return;
+                        }
+                        return origInit();
+                    };
+                }
+                const origStart = question.start?.bind(question);
+                if (origStart) {
+                    question.start = (...startArgs) => {
+                        if (abortState.aborted) {
+                            cancelQuestionOnAbort(question);
+                            return;
+                        }
+                        return origStart(...startArgs);
+                    };
+                }
+                const origRender = question.render?.bind(question);
+                if (origRender) {
+                    question.render = (...renderArgs) => {
+                        if (abortState.aborted) return;
+                        return origRender(...renderArgs);
+                    };
+                }
+                if (abortState.aborted) {
+                    queueMicrotask(() => cancelQuestionOnAbort(question));
+                }
+            });
+            res = await enquirer.prompt(args);
+        } else {
+            res = await prompt(args);
+        }
+        if (abortState?.aborted) throw makeRunStoppedError();
+        return res;
     } catch (error) {
+        if (abortState?.aborted) throw makeRunStoppedError();
+
         // The input ended: say that, where enquirer gives no reason.
         if (inputEnded) throw inputEnded;
 
@@ -571,5 +701,10 @@ export default async (args) => {
             throw cancelled;
         }
         throw error;
+    } finally {
+        if (abortState) {
+            abortState.question = null;
+            signal.removeEventListener('abort', onAbort);
+        }
     }
 };
