@@ -548,3 +548,308 @@ describe.skipIf(!HAS_PYTHON || process.platform === 'win32')('@fnet/prompt PTY n
     }
   }, 60_000);
 });
+
+describe('@fnet/prompt options.signal (AbortSignal)', () => {
+  test('already aborted signal rejects with RUN_STOPPED without drawing anything and removes no dangling listener', () => {
+    const r = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       ac.abort();
+       try {
+         await prompt({ message: 'NeverShown?' }, { signal: ac.signal });
+         console.log('__JSON__:UNEXPECTED');
+       } catch (e) {
+         console.log('__JSON__:' + JSON.stringify({ code: e.code, message: e.message }));
+       }`,
+      'ignored\n'
+    ), 'already-aborted-pipe');
+    expect(r.stdout).not.toContain('NeverShown?');
+    expect(parseMarker(r.stdout)).toEqual({
+      code: 'RUN_STOPPED',
+      message: 'The run was stopped.',
+    });
+  });
+
+  test('abort listener is removed when prompt finishes normally', () => {
+    const r = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       let added = 0;
+       let removed = 0;
+       const origAdd = ac.signal.addEventListener.bind(ac.signal);
+       const origRem = ac.signal.removeEventListener.bind(ac.signal);
+       ac.signal.addEventListener = (...args) => { if (args[0] === 'abort') added++; return origAdd(...args); };
+       ac.signal.removeEventListener = (...args) => { if (args[0] === 'abort') removed++; return origRem(...args); };
+       const res = await prompt({ name: 'ok', message: 'OK?' }, { signal: ac.signal });
+       console.log('\\n__JSON__:' + JSON.stringify({ res, added, removed }));`,
+      'yes\n'
+    ), 'listener-cleanup');
+    expect(parseMarker(r.stdout)).toEqual({ res: { ok: 'yes' }, added: 1, removed: 1 });
+  });
+
+  test('aborting mid-prompt on a non-TTY pipe rejects with RUN_STOPPED and leaves subsequent prompt readable', () => {
+    const r = mustPass(runPipe(
+      `import { PassThrough } from 'node:stream';
+       import prompt from ${JSON.stringify(SRC)};
+       const input = new PassThrough();
+       const ac = new AbortController();
+       setTimeout(() => ac.abort(), 80);
+       let err = null;
+       try {
+         await prompt({ name: 'first', message: 'First?', stdin: input }, { signal: ac.signal });
+       } catch (e) {
+         err = { code: e.code, message: e.message };
+       }
+       setTimeout(() => { input.write('Ada\\n'); input.end(); }, 30);
+       const second = await prompt({ name: 'second', message: 'Second?', stdin: input });
+       console.log('\\n__JSON__:' + JSON.stringify({ err, second }));`,
+      ''
+    ), 'non-tty-abort-then-read');
+    expect(parseMarker(r.stdout)).toEqual({
+      err: { code: 'RUN_STOPPED', message: 'The run was stopped.' },
+      second: { second: 'Ada' },
+    });
+  });
+
+  test.skipIf(!HAS_PYTHON || process.platform === 'win32')('already aborted signal in PTY draws nothing and leaves raw mode off', () => {
+    const r = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       ac.abort();
+       let err = null;
+       try {
+         await prompt({ message: 'HiddenPty?' }, { signal: ac.signal });
+       } catch (e) {
+         err = { code: e.code, isRaw: Boolean(process.stdin.isRaw) };
+       }
+       console.log('__JSON__:' + JSON.stringify(err));`,
+      []
+    ), 'already-aborted-pty');
+    expect(r.stdout).not.toContain('HiddenPty?');
+    expect(parseMarker(r.stdout)).toEqual({ code: 'RUN_STOPPED', isRaw: false });
+  }, 15_000);
+
+  test.skipIf(!HAS_PYTHON || process.platform === 'win32')('aborting open PTY prompt turns raw mode off, shows cursor, and leaves line clean across types', () => {
+    const cases = [
+      ['input', `{ name: 'n', message: 'Name?' }`],
+      ['select', `{ type: 'select', name: 's', message: 'Pick?', choices: ['a', 'b', 'c'] }`],
+      ['multiselect', `{ type: 'multiselect', name: 'm', message: 'Multi?', choices: ['a', 'b', 'c'] }`],
+      ['confirm', `{ type: 'confirm', name: 'c', message: 'OK?' }`],
+    ];
+    for (const [label, cfg] of cases) {
+      const r = mustPass(runPty(
+        `import prompt from ${JSON.stringify(SRC)};
+         const ac = new AbortController();
+         setTimeout(() => ac.abort(), 180);
+         let err = null;
+         try {
+           await prompt(${cfg}, { signal: ac.signal });
+         } catch (e) {
+           err = { code: e.code, isRaw: Boolean(process.stdin.isRaw) };
+         }
+         console.log('\\n__JSON__:' + JSON.stringify(err));`,
+        []
+      ), `abort-pty-${label}`);
+      expect(parseMarker(r.stdout)).toEqual({ code: 'RUN_STOPPED', isRaw: false });
+      const lastHide = r.stdout.lastIndexOf('\x1b[?25l');
+      const lastShow = r.stdout.lastIndexOf('\x1b[?25h');
+      if (lastHide !== -1) {
+        expect(lastShow).toBeGreaterThan(lastHide);
+      }
+      // Line clear sequence emitted on abort (no red cancelled marker left behind)
+      expect(r.stdout).toMatch(/\x1b\[2K|\x1b\[K/);
+      expect(r.stdout).not.toContain('✖');
+    }
+  }, 30_000);
+
+  test.skipIf(!HAS_PYTHON || process.platform === 'win32')('two sequential PTY prompts with the first aborted: second reads every key and exits with raw mode off', () => {
+    const r = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       setTimeout(() => ac.abort(), 180);
+       let err = null;
+       try {
+         await prompt({ name: 'first', message: 'First?' }, { signal: ac.signal });
+       } catch (e) {
+         err = { code: e.code, isRawAfterFirst: Boolean(process.stdin.isRaw) };
+       }
+       const second = await prompt({ name: 'second', message: 'Second?' });
+       console.log('\\n__JSON__:' + JSON.stringify({ err, second, isRawAfterSecond: Boolean(process.stdin.isRaw) }));`,
+      [['Ada\r', 0.2]]
+    ), 'sequential-pty-first-aborted');
+    expect(parseMarker(r.stdout)).toEqual({
+      err: { code: 'RUN_STOPPED', isRawAfterFirst: false },
+      second: { second: 'Ada' },
+      isRawAfterSecond: false,
+    });
+  }, 20_000);
+
+  test.skipIf(!HAS_PYTHON || process.platform === 'win32')('aborting during question 2 of an array rejects with RUN_STOPPED and never draws question 3', () => {
+    const r = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       let err = null;
+       try {
+         await prompt([
+           { name: 'q1', message: 'Q1?' },
+           {
+             name: 'q2',
+             message: 'Q2?',
+             onRun: () => setTimeout(() => ac.abort(), 120),
+           },
+           { name: 'q3', message: 'NeverQ3?' },
+         ], { signal: ac.signal });
+       } catch (e) {
+         err = { code: e.code, isRaw: Boolean(process.stdin.isRaw) };
+       }
+       console.log('\\n__JSON__:' + JSON.stringify(err));`,
+      [['ok\r', 0.2]]
+    ), 'array-abort-q2');
+    expect(r.stdout).not.toContain('NeverQ3?');
+    expect(parseMarker(r.stdout)).toEqual({ code: 'RUN_STOPPED', isRaw: false });
+  }, 20_000);
+
+  test('aborting between emit(prompt) and first draw (async initial) rejects with RUN_STOPPED and draws nothing', () => {
+    const r = mustPass(runPipe(
+      `import prompt from ${JSON.stringify(SRC)};
+       const ac = new AbortController();
+       let err = null;
+       try {
+         await prompt({
+           name: 'initrace',
+           message: 'NeverDrawnInit?',
+           initial: async () => {
+             ac.abort();
+             await new Promise((res) => setTimeout(res, 20));
+             return 'val';
+           },
+         }, { signal: ac.signal });
+       } catch (e) {
+         err = { code: e.code, message: e.message };
+       }
+       console.log('__JSON__:' + JSON.stringify(err));`,
+      ''
+    ), 'abort-during-init');
+    expect(r.stdout).not.toContain('NeverDrawnInit?');
+    expect(parseMarker(r.stdout)).toEqual({ code: 'RUN_STOPPED', message: 'The run was stopped.' });
+  });
+
+  test('concurrent prompts on shared pipe: A with signal + B without, and both with signal (abort A or abort B)', () => {
+    // 1. A with signal, B without — abort A -> A rejects RUN_STOPPED, B still reads 'bob'
+    const r1 = mustPass(runPipe(
+      `import { PassThrough } from 'node:stream';
+       import prompt from ${JSON.stringify(SRC)};
+       const shared = new PassThrough();
+       const acA = new AbortController();
+       setTimeout(() => acA.abort(), 80);
+       const pA = prompt({ name: 'a', message: 'A?', stdin: shared }, { signal: acA.signal }).then(() => 'OK', (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?', stdin: shared }).then((v) => v, (e) => e.code);
+       const resA = await pA;
+       shared.write('bob\\n'); shared.end();
+       const resB = await pB;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, resB }));`,
+      ''
+    ), 'concurrent-shared-pipe-one-signal');
+    expect(parseMarker(r1.stdout)).toEqual({ resA: 'RUN_STOPPED', resB: { b: 'bob' } });
+
+    // 2. Both with signal — abort A -> A rejects RUN_STOPPED, B finishes with answer
+    const r2 = mustPass(runPipe(
+      `import { PassThrough } from 'node:stream';
+       import prompt from ${JSON.stringify(SRC)};
+       const shared = new PassThrough();
+       const acA = new AbortController();
+       const acB = new AbortController();
+       setTimeout(() => acA.abort(), 80);
+       const pA = prompt({ name: 'a', message: 'A?', stdin: shared }, { signal: acA.signal }).then(() => 'OK', (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?', stdin: shared }, { signal: acB.signal }).then((v) => v, (e) => e.code);
+       const resA = await pA;
+       shared.write('alice\\n'); shared.end();
+       const resB = await pB;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, resB }));`,
+      ''
+    ), 'concurrent-shared-pipe-both-abort-a');
+    expect(parseMarker(r2.stdout)).toEqual({ resA: 'RUN_STOPPED', resB: { b: 'alice' } });
+
+    // 3. Both with signal — abort B -> B rejects RUN_STOPPED, A finishes with answer
+    const r3 = mustPass(runPipe(
+      `import { PassThrough } from 'node:stream';
+       import prompt from ${JSON.stringify(SRC)};
+       const shared = new PassThrough();
+       const acA = new AbortController();
+       const acB = new AbortController();
+       setTimeout(() => acB.abort(), 80);
+       const pA = prompt({ name: 'a', message: 'A?', stdin: shared }, { signal: acA.signal }).then((v) => v, (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?', stdin: shared }, { signal: acB.signal }).then(() => 'OK', (e) => e.code);
+       const resB = await pB;
+       shared.write('carol\\n'); shared.end();
+       const resA = await pA;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, resB }));`,
+      ''
+    ), 'concurrent-shared-pipe-both-abort-b');
+    expect(parseMarker(r3.stdout)).toEqual({ resA: { a: 'carol' }, resB: 'RUN_STOPPED' });
+  });
+
+  test.skipIf(!HAS_PYTHON || process.platform === 'win32')('concurrent prompts in PTY: A with signal + B without, and both with signal (abort A -> B still answers, abort B -> A still answers)', () => {
+    // 1. A with signal, B without — abort A, then answer B
+    const r1 = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const acA = new AbortController();
+       setTimeout(() => acA.abort(), 180);
+       const pA = prompt({ name: 'a', message: 'A?' }, { signal: acA.signal }).then(() => 'OK', (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?' }).then((v) => v, (e) => e.code);
+       const resA = await pA;
+       const isRawAfterA = Boolean(process.stdin.isRaw);
+       const resB = await pB;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, isRawAfterA, resB, isRawAfterAll: Boolean(process.stdin.isRaw) }));`,
+      [['Ada\r', 0.2]]
+    ), 'concurrent-pty-one-abort-a');
+    expect(parseMarker(r1.stdout)).toEqual({
+      resA: 'RUN_STOPPED',
+      isRawAfterA: true,
+      resB: { b: 'Ada' },
+      isRawAfterAll: false,
+    });
+
+    // 2. Both with signal — abort A, then answer B
+    const r2 = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const acA = new AbortController();
+       const acB = new AbortController();
+       setTimeout(() => acA.abort(), 180);
+       const pA = prompt({ name: 'a', message: 'A?' }, { signal: acA.signal }).then(() => 'OK', (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?' }, { signal: acB.signal }).then((v) => v, (e) => e.code);
+       const resA = await pA;
+       const isRawAfterA = Boolean(process.stdin.isRaw);
+       const resB = await pB;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, isRawAfterA, resB, isRawAfterAll: Boolean(process.stdin.isRaw) }));`,
+      [['Bob\r', 0.2]]
+    ), 'concurrent-pty-both-abort-a');
+    expect(parseMarker(r2.stdout)).toEqual({
+      resA: 'RUN_STOPPED',
+      isRawAfterA: true,
+      resB: { b: 'Bob' },
+      isRawAfterAll: false,
+    });
+
+    // 3. Both with signal — abort B, then answer A
+    const r3 = mustPass(runPty(
+      `import prompt from ${JSON.stringify(SRC)};
+       const acA = new AbortController();
+       const acB = new AbortController();
+       setTimeout(() => acB.abort(), 180);
+       const pA = prompt({ name: 'a', message: 'A?' }, { signal: acA.signal }).then((v) => v, (e) => e.code);
+       const pB = prompt({ name: 'b', message: 'B?' }, { signal: acB.signal }).then(() => 'OK', (e) => e.code);
+       const resB = await pB;
+       const isRawAfterB = Boolean(process.stdin.isRaw);
+       const resA = await pA;
+       console.log('\\n__JSON__:' + JSON.stringify({ resA, isRawAfterB, resB, isRawAfterAll: Boolean(process.stdin.isRaw) }));`,
+      [['Eve\r', 0.2]]
+    ), 'concurrent-pty-both-abort-b');
+    expect(parseMarker(r3.stdout)).toEqual({
+      resA: { a: 'Eve' },
+      isRawAfterB: true,
+      resB: 'RUN_STOPPED',
+      isRawAfterAll: false,
+    });
+  }, 30_000);
+});

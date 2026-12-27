@@ -11,6 +11,7 @@ This project leverages the Enquirer library to present prompts to users in the c
 - **Type Flexibility**: Automatically assigns a default type of 'input' if not specified, ensuring a smoother user experience.
 - **Dynamic Prompt Naming**: Generates default names for prompts, allowing for consistent identification of responses.
 - **Enquirer Integration**: Utilizes the Enquirer library to manage and display prompts, offering reliability and ease of use.
+- **Cancellation Support**: Accepts an optional second argument `{ signal }` (`AbortSignal`) that closes the prompt, clears the line, restores terminal raw mode, removes its listener on completion, and rejects with `code: 'RUN_STOPPED'`.
 
 ## Conclusion
 

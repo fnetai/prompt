@@ -549,6 +549,27 @@ From `@fnet/prompt` 0.2.17 on, both are an error of the step, with a message and
 | --- | --- | --- |
 | ctrl+c, escape | `PROMPT_CANCELLED` | `The question was cancelled.` |
 | the input ended | `PROMPT_INPUT_ENDED` | `The input ended before the question "..." was answered. A prompt needs a terminal.` |
+| aborted via `options.signal` | `RUN_STOPPED` | `The run was stopped.` |
+
+### Aborting with `options.signal`
+
+JavaScript callers can pass an optional second argument `{ signal }` (`AbortSignal`):
+
+```js
+const ac = new AbortController();
+setTimeout(() => ac.abort(), 5000);
+await prompt({ name: 'answer', message: 'Answer?' }, { signal: ac.signal });
+```
+
+- When `signal` is already aborted on call, nothing is drawn and the call rejects immediately
+  with `code: 'RUN_STOPPED'`.
+- When `signal` aborts while the question is open (or still initializing), the prompt is closed,
+  terminal raw mode is restored, the drawn lines are cleared, stdin is free for the next
+  question, and the promise rejects with `code: 'RUN_STOPPED'`.
+- Each signalled call uses its own `Enquirer` instance so concurrent prompts never share or
+  overwrite abort state.
+- The abort listener is removed when the question ends in any other way. Without `signal`,
+  behaviour and terminal output are unchanged.
 
 A flow catches it with `try` and `except`:
 
