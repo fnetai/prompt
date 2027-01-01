@@ -30,6 +30,7 @@ import utils from 'enquirer/lib/utils.js';
  */
 
 const { prompt } = Enquirer;
+const ASKER_KEY = Symbol.for('fnet.asker');
 
 // ── Where enquirer is helped ─────────────────────────────────────────────────────────────
 //
@@ -624,6 +625,32 @@ export default async (args, options = {}) => {
     } else if (typeof args === 'object' && args !== null) {
         args.type = args.type || 'input';
         args.name = args.name || 'input';
+    }
+
+    const asker = globalThis[ASKER_KEY]?.getStore?.();
+    if (asker && typeof asker.ask === 'function') {
+        if (!signal) {
+            return await asker.ask(args, options);
+        }
+        let onAbort;
+        let aborted = false;
+        const askPromise = Promise.resolve().then(() => asker.ask(args, options));
+        const abortPromise = new Promise((_, reject) => {
+            onAbort = () => {
+                aborted = true;
+                askPromise.catch(() => {});
+                reject(makeRunStoppedError());
+            };
+            signal.addEventListener('abort', onAbort, { once: true });
+        });
+        try {
+            return await Promise.race([askPromise, abortPromise]);
+        } catch (error) {
+            if (aborted || signal.aborted) throw makeRunStoppedError();
+            throw error;
+        } finally {
+            signal.removeEventListener('abort', onAbort);
+        }
     }
 
     const abortState = signal ? { signal, aborted: false, question: null } : null;
