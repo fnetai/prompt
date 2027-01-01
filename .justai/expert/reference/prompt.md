@@ -21,6 +21,8 @@ queries:
   - "Does a prompt step work when the flow is an MCP tool?"
   - "Can a prompt step ask an MCP client instead of the terminal?"
   - "Can a prompt step ask in an MCP resource or a prompt-template?"
+  - "Can another node that calls @fnet/prompt ask an MCP client or an A2A agent?"
+  - "What is globalThis[Symbol.for('fnet.asker')]?"
   - "What happens to a prompt step in a flow that runs as an HTTP server?"
   - "Why do I get PROMPT_NOT_ASKED?"
   - "How do I ask the user a question in a flow?"
@@ -656,6 +658,23 @@ order:
 The tool side, the clients it serves and how to play it: `reference/mcp.md` and
 `let-an-mcp-tool-ask-the-user.md` of the Flownet CLI (`fnetai/cli`), and its reference flows
 `fnet-reference/fnet/mcp/07.yml` and `08.yml`.
+
+## When a host supplies an asker
+
+A host program (such as an MCP server or an A2A agent built by the Flownet CLI) may install an
+`AsyncLocalStorage` at `globalThis[Symbol.for('fnet.asker')]` whose store has the shape
+`{ version: 1, ask(questions, options) }`. When `@fnet/prompt` is called inside that active
+store — directly or from inside another node — it fills in default `type` and `name` values
+just as it does for a terminal and then calls `store.ask(questions, options)` instead of
+enquirer.
+
+- `@fnet/prompt` only reads `globalThis[Symbol.for('fnet.asker')]` and does not import
+  `node:async_hooks`, so browser builds stay free of Node built-ins.
+- When `options.signal` is supplied, an already-aborted signal rejects immediately with
+  `RUN_STOPPED` without calling `store.ask`, and an abort while `store.ask` is pending
+  forwards the signal and rejects with `RUN_STOPPED`.
+- When the symbol is absent, has no active store, or the store has no `ask` function,
+  `@fnet/prompt` asks in the terminal or reads from the pipe as usual.
 
 ## Where nobody can answer
 

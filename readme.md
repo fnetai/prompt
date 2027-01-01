@@ -12,6 +12,7 @@ This project leverages the Enquirer library to present prompts to users in the c
 - **Dynamic Prompt Naming**: Generates default names for prompts, allowing for consistent identification of responses.
 - **Enquirer Integration**: Utilizes the Enquirer library to manage and display prompts, offering reliability and ease of use.
 - **Cancellation Support**: Accepts an optional second argument `{ signal }` (`AbortSignal`) that closes the prompt, clears the line, restores terminal raw mode, removes its listener on completion, and rejects with `code: 'RUN_STOPPED'`.
+- **Host Asker Routing**: When run inside an active `AsyncLocalStorage` at `globalThis[Symbol.for('fnet.asker')]` whose store provides `{ version: 1, ask(questions, options) }`, questions (with default `type` and `name` filled in) are routed to `store.ask` instead of the terminal, forwarding `options.signal` and rejecting with `code: 'RUN_STOPPED'` on abort.
 
 ## Conclusion
 
