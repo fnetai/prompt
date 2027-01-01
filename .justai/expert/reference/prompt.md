@@ -668,6 +668,9 @@ store — directly or from inside another node — it fills in default `type` an
 just as it does for a terminal and then calls `store.ask(questions, options)` instead of
 enquirer.
 
+This needs `@fnet/prompt` 0.2.21 or later and a host that installs the asker: a Flownet CLI newer
+than 1.77.1. With an older CLI, or outside a tool or a skill, nothing changes.
+
 - `@fnet/prompt` only reads `globalThis[Symbol.for('fnet.asker')]` and does not import
   `node:async_hooks`, so browser builds stay free of Node built-ins.
 - When `options.signal` is supplied, an already-aborted signal rejects immediately with
